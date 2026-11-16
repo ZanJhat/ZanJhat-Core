@@ -1,66 +1,50 @@
-using System;
-using System.Linq;
-using System.Collections.Generic;
-using Engine;
-using Game;
+﻿using Game;
 
 namespace ZanJhat.Core
 {
-    public class InventorySlotInfoCommand : Command
+    [Command("inv slot info", Description = "Displays block value, contents ID, data, durability, and count for a slot.", Category = "Inventory")]
+    public class InventorySlotInfoCommand : SyncCommand
     {
-        public override string Name => "info";
-        public override string Usage => "/inv slot info <int slot || \"a\">";
-        
-        protected override CmdArgument[] Arguments => new[]
+        [CommandParameter(0, Name = "slot", IsRequired = false, Description = "Slot index (0..N) or 'a' for active slot.")]
+        public string Slot { get; set; } = "a";
+
+        public override void Execute(IConsole console)
         {
-            new CmdArgument("slot", CmdArgType.String)
-        };
-
-        protected override bool ExecuteCore(SubsystemConsole subsystemConsole, ComponentConsole executor, object[] args)
-        {
-            ComponentMiner componentMiner = executor.Entity.FindComponent<ComponentMiner>();
-
-            if (componentMiner == null)
-            {
-                subsystemConsole.AddMessage(null, MessageType.Error, "System", "ComponentMiner is null");
-                return false;
-            }
-
-            IInventory inventory = componentMiner.Inventory;
-
+            ComponentMiner miner = RequireMiner(console);
+            IInventory inventory = miner.Inventory;
             if (inventory == null)
             {
-                subsystemConsole.AddMessage(null, MessageType.Error, "System", "IInventory is null");
-                return false;
+                throw new CommandException("Player has no inventory.");
             }
 
-            string slotArg = (string)args[0];
             int slotIndex;
-
-            if (slotArg == "a")
+            if (string.Equals(Slot, "a", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(Slot, "active", System.StringComparison.OrdinalIgnoreCase))
             {
                 slotIndex = inventory.ActiveSlotIndex;
             }
-            else if (!int.TryParse(slotArg, out slotIndex))
+            else if (!int.TryParse(Slot, out slotIndex))
             {
-                subsystemConsole.AddMessage(null, MessageType.Error, "System", $"Invalid slot. Use a or 0-{inventory.SlotsCount - 1}");
-                return false;
+                throw new CommandException($"Invalid slot '{Slot}'. Use 'a' (active) or a number from 0 to {inventory.SlotsCount - 1}.");
             }
 
             if (slotIndex < 0 || slotIndex >= inventory.SlotsCount)
             {
-                subsystemConsole.AddMessage(null, MessageType.Error, "System", $"Invalid slot. Use a or slot number (0 - {inventory.SlotsCount - 1})");
-                return false;
+                throw new CommandException($"Slot index out of range. Valid range: 0 - {inventory.SlotsCount - 1}.");
             }
 
             int count = inventory.GetSlotCount(slotIndex);
             int value = inventory.GetSlotValue(slotIndex);
             int contents = Terrain.ExtractContents(value);
-            Block block = BlocksManager.Blocks[contents];
             int data = Terrain.ExtractData(value);
+            Block block = BlocksManager.Blocks[contents];
+            string blockName = block != null ? block.GetType().Name : "Unknown";
+            string modPackage = ModEntityHelper.GetPackageName(block);
 
-            subsystemConsole.AddMessage(null, MessageType.Info, "System", $"Slot {slotIndex}: value={value}, contents={contents}, data={data}, count={count}");
-            return true;
+            console.WriteRichText(
+                $"<color=95,235,255>Slot [{slotIndex}]</color>: " +
+                $"Block=<color=255,230,85>{blockName}</color> ({modPackage}), " +
+                $"Value={value}, Contents={contents}, Data={data}, Count={count}");
         }
     }
 }

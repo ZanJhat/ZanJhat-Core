@@ -1,33 +1,26 @@
-using Engine;
-using Engine.Graphics;
-using Engine.Media;
-using Engine.Serialization;
-using GameEntitySystem;
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Xml.Linq;
-using TemplatesDatabase;
-using System.IO;
-using System.Text;
-using XmlUtilities;
 using Game;
 
 namespace ZanJhat.Core
 {
-    public class ExportFurnitureCommand : Command
+    [Command("export furniture", Description = "Exports uncategorized world furniture designs into a .scfpack file.", Category = "Tools")]
+    public class ExportFurnitureCommand : SyncCommand
     {
-        public override string Name => "furniture";
-        public override string Usage => "/export furniture";
+        [CommandOption("name", 'n', Description = "Custom furniture pack name prefix.")]
+        public string PackPrefix { get; set; } = "Uncategorized_Export";
 
-        protected override bool ExecuteCore(SubsystemConsole subsystemConsole, ComponentConsole executor, object[] args)
+        public override void Execute(IConsole console)
         {
-            SubsystemFurnitureBlockBehavior subsystemFurniture = executor.Project.FindSubsystem<SubsystemFurnitureBlockBehavior>(true);
+            if (console.Project == null)
+            {
+                throw new CommandException("No active world project found.");
+            }
 
-            // Thu thập các thiết kế nội thất chưa thuộc FurnitureSet nào (chưa đăng ký)
-            List<FurnitureDesign> uncategorizedDesigns = new List<FurnitureDesign>();
-            
+            SubsystemFurnitureBlockBehavior subsystemFurniture =
+                console.Project.FindSubsystem<SubsystemFurnitureBlockBehavior>(true);
+
+            var uncategorizedDesigns = new List<FurnitureDesign>();
             foreach (FurnitureDesign design in subsystemFurniture.m_furnitureDesigns)
             {
                 if (design != null && design.FurnitureSet == null)
@@ -38,26 +31,13 @@ namespace ZanJhat.Core
 
             if (uncategorizedDesigns.Count == 0)
             {
-                subsystemConsole.AddMessage(null, MessageType.Warning, "System", "No uncategorized furniture designs were found.");
-                return false;
+                console.WriteWarning("No uncategorized furniture designs were found in this world.");
+                return;
             }
 
-            try
-            {
-                // Đặt tên gói kèm timestamp để không bị trùng lặp
-                string packName = "Uncategorized_Export_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                
-                // Gọi hàm gốc của game: Hàm này sẽ tạo XML, nén Zip và tự động lưu vào thư mục FurniturePacks
-                string importedName = FurniturePacksManager.CreateFurniturePack(packName, uncategorizedDesigns);
-                
-                subsystemConsole.AddMessage(null, MessageType.Info, "System", $"Successfully exported {uncategorizedDesigns.Count} furniture designs to '{importedName}.scfpack'.");
-                return true;
-            }
-            catch (Exception ex)
-            {
-                subsystemConsole.AddMessage(null, MessageType.Error, "System", $"Failed to export furniture designs: {ex.Message}");
-                return false;
-            }
+            string packName = $"{PackPrefix}_{DateTime.Now:yyyyMMdd_HHmmss}";
+            string importedName = FurniturePacksManager.CreateFurniturePack(packName, uncategorizedDesigns);
+            console.WriteSuccess($"Exported {uncategorizedDesigns.Count} furniture design(s) to '{importedName}.scfpack'.");
         }
     }
 }

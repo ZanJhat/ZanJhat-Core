@@ -1,49 +1,32 @@
-using Engine;
-using Engine.Graphics;
-using Engine.Media;
-using Engine.Serialization;
-using GameEntitySystem;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Xml.Linq;
-using TemplatesDatabase;
-using System.IO;
-using System.Text;
-using XmlUtilities;
-using Game;
+﻿using System.IO;
 
 namespace ZanJhat.Core
 {
-    public class ExportBlocksCommand : Command
+    [Command("export blocks", Description = "Exports block database information to BlocksList.txt.", Category = "Tools")]
+    public class ExportBlocksCommand : SyncCommand
     {
-        public override string Name => "blocks";
-        public override string Usage => "/export blocks <bool skipInvalid> <bool includeMods>";
+        [CommandParameter(0, Name = "skipInvalid", IsRequired = false, Description = "Skip invalid/air blocks.")]
+        public bool SkipInvalid { get; set; } = true;
 
-        protected override CmdArgument[] Arguments => new[]
+        [CommandParameter(1, Name = "includeMods", IsRequired = false, Description = "Include blocks added by mods.")]
+        public bool IncludeMods { get; set; } = true;
+
+        [CommandOption("file", 'f', Description = "Custom output file name inside the Export folder.")]
+        public string FileName { get; set; } = "BlocksList.txt";
+
+        public override void Execute(IConsole console)
         {
-            new CmdArgument("skipInvalid", CmdArgType.Bool),
-            new CmdArgument("includeMods", CmdArgType.Bool)
-        };
+            string safeName = string.IsNullOrWhiteSpace(FileName) ? "BlocksList.txt" : Path.GetFileName(FileName);
+            string filePath = Path.Combine(PathManager.ExportDirectory, safeName);
 
-        protected override bool ExecuteCore(SubsystemConsole subsystemConsole, ComponentConsole executor, object[] args)
-        {
-            string filePath = Path.Combine(PathManager.ExportDirectory, "BlocksList.txt");
-            bool skipInvalid = (bool)args[0];
-            bool includeMods = (bool)args[1];
-
-            Result<bool> result = GameDataExporter.ExportBlocks(filePath, skipInvalid, includeMods);
-
+            Result<bool> result = GameDataExporter.ExportBlocks(filePath, SkipInvalid, IncludeMods);
             if (result.Success)
             {
-                subsystemConsole.AddMessage(null, MessageType.Info, "System", $"Blocks exported: {filePath}");
-                return true;
+                console.WriteSuccess($"Blocks exported to: {filePath}");
             }
             else
             {
-                subsystemConsole.AddMessage(null, MessageType.Error, "System", $"Blocks export failed: {result.Error}");
-                return false;
+                throw new CommandException($"Blocks export failed: {result.Error}");
             }
         }
     }

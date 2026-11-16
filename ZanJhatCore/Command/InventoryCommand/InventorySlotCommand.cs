@@ -1,19 +1,7 @@
-using System;
-using System.Linq;
-using System.Collections.Generic;
-using Engine;
-using Game;
-
-namespace ZanJhat.Core
+﻿namespace ZanJhat.Core
 {
-    public class InventorySlotCommand : Command
+    [Command("inv slot", Description = "Inspect or manipulate specific inventory slots.", Category = "Inventory")]
+    public class InventorySlotCommand : ContainerCommandStub
     {
-        public override string Name => "slot";
-        public override string Usage => "/inv slot <info>";
-
-        public InventorySlotCommand()
-        {
-            Register(new InventorySlotInfoCommand());
-        }
     }
 }

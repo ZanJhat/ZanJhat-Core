@@ -1,29 +1,16 @@
-using System;
-using System.Linq;
-using System.Collections.Generic;
-using Engine;
-using Game;
-using ZanJhat.Core;
-
-namespace ZanJhat.Core
+﻿namespace ZanJhat.Core
 {
-    public class DevModeCommand : Command
+    [Command("dm", Description = "Enables, disables, or toggles ZanJhat Core developer mode.", Aliases = new[] { "devmode" }, Category = "Dev")]
+    public class DevModeCommand : SyncCommand
     {
-        public override string Name => "dm";
-        public override string Usage => "/dm <bool enable>";
+        [CommandParameter(0, Name = "enable", IsRequired = false, Description = "Set true/false explicitly, or omit to toggle current state.")]
+        public bool? Enable { get; set; }
 
-        protected override CmdArgument[] Arguments => new[]
+        public override void Execute(IConsole console)
         {
-            new CmdArgument("enable", CmdArgType.Bool)
-        };
-
-        protected override bool ExecuteCore(SubsystemConsole subsystemConsole, ComponentConsole executor, object[] args)
-        {
-            bool enable = (bool)args[0];
-
-            CoreSettingsManager.DevMode = enable;
-            subsystemConsole.AddMessage(null, MessageType.Info, "System", $"Dev mode: {CoreSettingsManager.DevMode}");
-            return true;
+            CoreSettingsManager.DevMode = Enable ?? !CoreSettingsManager.DevMode;
+            string statusColor = CoreSettingsManager.DevMode ? "<color=90,235,105>ON</color>" : "<color=255,90,90>OFF</color>";
+            console.WriteRichText($"Developer mode is now {statusColor}.");
         }
     }
 }

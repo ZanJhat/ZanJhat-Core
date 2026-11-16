@@ -1,33 +1,52 @@
-using System;
-using System.Linq;
-using System.Collections.Generic;
+﻿using System.Globalization;
 using Engine;
 using Game;
 
 namespace ZanJhat.Core
 {
-    public class PositionCommand : Command
+    [Command("position", Description = "Displays the player's current coordinates, block cell, and look angles.", Aliases = new[] { "pos", "where" }, Category = "Player")]
+    public class PositionCommand : SyncCommand
     {
-        public override string Name => "position";
-        public override string Usage => "/position";
+        [CommandOption("copy", 'c', Description = "Copy the formatted coordinates to the system clipboard.")]
+        public bool CopyToClipboard { get; set; }
 
-        protected override bool ExecuteCore(SubsystemConsole subsystemConsole, ComponentConsole executor, object[] args)
+        [CommandOption("target", 't', Description = "Inspect position of a specific player (@s, @p, @r, or name).")]
+        public PlayerTarget Target { get; set; } = PlayerTarget.Self;
+
+        public override void Execute(IConsole console)
         {
-            ComponentBody componentBody = executor.Entity.FindComponent<ComponentBody>();
-
-            if (componentBody == null)
+            var players = Target.Resolve(console);
+            if (players.Count == 0)
             {
-                subsystemConsole.AddMessage(null, MessageType.Error, "System", "ComponentBody is null");
-                return false;
+                throw new CommandException($"No player found matching '{Target}'.");
             }
 
-            Vector3 position = componentBody.Position;
-            string x = position.X.ToString("0.0");
-            string y = position.Y.ToString("0.0");
-            string z = position.Z.ToString("0.0");
+            foreach (ComponentPlayer player in players)
+            {
+                ComponentBody body = player.ComponentBody ?? player.Entity?.FindComponent<ComponentBody>();
+                if (body == null)
+                    continue;
 
-            subsystemConsole.AddMessage(null, MessageType.Info, "System", $"Position: {x}, {y}, {z}");
-            return true;
+                Vector3 pos = body.Position;
+                Point3 cell = Terrain.ToCell(pos);
+                Point2 chunk = Terrain.ToChunk(pos.XZ);
+
+                string coordText = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0:0.0} {1:0.0} {2:0.0}",
+                    pos.X, pos.Y, pos.Z);
+
+                console.WriteRichText(
+                    $"<color=95,235,255>{player.PlayerData?.Name ?? "Player"}</color> Position: " +
+                    $"<color=90,235,105>{pos.X:0.0}, {pos.Y:0.0}, {pos.Z:0.0}</color> " +
+                    $"| Cell: ({cell.X}, {cell.Y}, {cell.Z}) | Chunk: ({chunk.X}, {chunk.Y})");
+
+                if (CopyToClipboard)
+                {
+                    ClipboardManager.ClipboardString = coordText;
+                    console.WriteInfo($"Copied '{coordText}' to clipboard.");
+                }
+            }
         }
     }
 }

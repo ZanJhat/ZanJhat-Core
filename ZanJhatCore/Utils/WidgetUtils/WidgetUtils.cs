@@ -160,7 +160,8 @@ namespace ZanJhat.Core
             return null;
         }
 
-        public static LabelWidget AddLabel(ContainerWidget parent, string text, Color color, float fontScale, bool wordWrap, Vector2 margin, WidgetAlignment verticalAlignment, WidgetAlignment horizontalAlignment) => AddLabel(parent, null, text, color, fontScale, wordWrap, margin, verticalAlignment, horizontalAlignment);
+        public static LabelWidget AddLabel(ContainerWidget parent, string text, Color color, float fontScale, bool wordWrap, Vector2 margin, WidgetAlignment verticalAlignment, WidgetAlignment horizontalAlignment) =>
+            AddLabel(parent, null, text, color, fontScale, wordWrap, margin, verticalAlignment, horizontalAlignment);
 
         public static LabelWidget AddLabel(ContainerWidget parent, string name, string text, Color color, float fontScale, bool wordWrap, Vector2 margin, WidgetAlignment verticalAlignment, WidgetAlignment horizontalAlignment)
         {
@@ -184,33 +185,42 @@ namespace ZanJhat.Core
             return null;
         }
 
-        /* Ví dụ gọi:
-        WidgetUtils.AddRichText(
-            parent: this, 
-            text: "Mở khóa <color=255,215,0>Rương Vàng</color> <icon=Textures/Gui/GoldenKey> thành công!", 
-            defaultColor: Color.White, 
-            fontScale: 1f, 
-            margin: new Vector2(10f, 10f), 
-            verticalAlignment: WidgetAlignment.Near, 
-            horizontalAlignment: WidgetAlignment.Near
-        );*/
-        public static StackPanelWidget AddRichText(ContainerWidget parent, string text, Color defaultColor, float fontScale, Vector2 margin, WidgetAlignment verticalAlignment, WidgetAlignment horizontalAlignment) => AddRichText(parent, null, text, defaultColor, fontScale, margin, verticalAlignment, horizontalAlignment);
+        public static StackPanelWidget AddRichText(
+            ContainerWidget parent,
+            string text,
+            Color defaultColor,
+            float fontScale,
+            Vector2 margin,
+            WidgetAlignment verticalAlignment,
+            WidgetAlignment horizontalAlignment,
+            bool wordWrap = false,
+            float maxWidth = 600f) =>
+            AddRichText(parent, null, text, defaultColor, fontScale, margin, verticalAlignment, horizontalAlignment, wordWrap, maxWidth);
 
-        public static StackPanelWidget AddRichText(ContainerWidget parent, string name, string text, Color defaultColor, float fontScale, Vector2 margin, WidgetAlignment verticalAlignment, WidgetAlignment horizontalAlignment)
+        public static StackPanelWidget AddRichText(
+            ContainerWidget parent,
+            string name,
+            string text,
+            Color defaultColor,
+            float fontScale,
+            Vector2 margin,
+            WidgetAlignment verticalAlignment,
+            WidgetAlignment horizontalAlignment,
+            bool wordWrap = false,
+            float maxWidth = 600f)
         {
             if (parent != null)
             {
                 StackPanelWidget stackPanel = new StackPanelWidget
                 {
                     Name = name,
-                    Direction = LayoutDirection.Horizontal,
+                    Direction = wordWrap ? LayoutDirection.Vertical : LayoutDirection.Horizontal,
                     VerticalAlignment = verticalAlignment,
                     HorizontalAlignment = horizontalAlignment,
                     Margin = margin
                 };
 
-                // Phân tích cú pháp và nhét Label/Icon vào stackPanel
-                RichTextParser.PopulateRichText(stackPanel, text, fontScale, defaultColor);
+                RichTextParser.PopulateRichText(stackPanel, text, fontScale, defaultColor, wordWrap, maxWidth);
 
                 parent.Children.Add(stackPanel);
                 return stackPanel;

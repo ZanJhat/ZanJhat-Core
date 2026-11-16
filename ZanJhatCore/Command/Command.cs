@@ -1,17 +1,8 @@
-using Engine;
-using Engine.Graphics;
-using Engine.Media;
-using Engine.Serialization;
-using GameEntitySystem;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using System.Xml.Linq;
-using TemplatesDatabase;
-using System.IO;
-using System.Text;
-using XmlUtilities;
+using System.Threading.Tasks;
+using Engine;
 using Game;
 
 namespace ZanJhat.Core
@@ -34,7 +25,11 @@ namespace ZanJhat.Core
 
         public Func<SubsystemConsole, ComponentConsole, string, (bool success, object value, string error)> CustomParser;
 
-        public CmdArgument(string name, CmdArgType type, bool optional = false, Func<SubsystemConsole, ComponentConsole, string, (bool success, object value, string error)> customParser = null)
+        public CmdArgument(
+            string name,
+            CmdArgType type,
+            bool optional = false,
+            Func<SubsystemConsole, ComponentConsole, string, (bool success, object value, string error)> customParser = null)
         {
             Name = name;
             Type = type;
@@ -43,15 +38,22 @@ namespace ZanJhat.Core
         }
     }
 
+    /// <summary>
+    /// Legacy command base class retained for 100% backward compatibility with older mods.
+    /// New commands should implement <see cref="ICommand" /> or inherit from <see cref="SyncCommand" />
+    /// and decorate with <see cref="CommandAttribute" />.
+    /// </summary>
     public abstract class Command
     {
         public abstract string Name { get; }
         public abstract string Usage { get; }
 
         protected virtual CmdArgument[] Arguments => Array.Empty<CmdArgument>();
-        private Dictionary<string, Command> m_children = new();
+        private Dictionary<string, Command> m_children = new Dictionary<string, Command>(StringComparer.OrdinalIgnoreCase);
 
-        protected Game.Random m_random = new();
+        protected Game.Random m_random = new Game.Random();
+
+        public IReadOnlyDictionary<string, Command> Children => m_children;
 
         protected virtual void Register(Command cmd)
         {
@@ -65,17 +67,12 @@ namespace ZanJhat.Core
 
         public virtual bool Execute(SubsystemConsole subsystemConsole, ComponentConsole executor, string[] rawArgs)
         {
-            // 1. CHILD ROUTING
             if (m_children.Count > 0)
             {
                 if (rawArgs.Length > 0 && TryGetChild(rawArgs[0], out Command child))
                 {
                     return child.Execute(subsystemConsole, executor, rawArgs.Skip(1).ToArray());
                 }
-
-                /*subsystemConsole.AddMessage(null, MessageType.Error, "System", $"Unknown subcommand");
-                subsystemConsole.AddMessage(null, MessageType.Info, "System", $"Usage: {Usage}");
-                return false;*/
 
                 if (rawArgs.Length == 0 && Arguments.Length == 0)
                 {
@@ -90,7 +87,6 @@ namespace ZanJhat.Core
                 }
             }
 
-            // 2. NORMAL COMMAND (no child)
             if (!TryParseArguments(subsystemConsole, executor, Arguments, rawArgs, out object[] args, out string error))
             {
                 subsystemConsole.AddMessage(null, MessageType.Error, "System", error);
@@ -98,7 +94,6 @@ namespace ZanJhat.Core
                 return false;
             }
 
-            // 3. EXECUTE CORE
             return ExecuteCore(subsystemConsole, executor, args);
         }
 
@@ -107,7 +102,13 @@ namespace ZanJhat.Core
             return true;
         }
 
-        protected bool TryParseArguments(SubsystemConsole subsystemConsole, ComponentConsole executor, CmdArgument[] expected, string[] rawArgs, out object[] args, out string error)
+        protected bool TryParseArguments(
+            SubsystemConsole subsystemConsole,
+            ComponentConsole executor,
+            CmdArgument[] expected,
+            string[] rawArgs,
+            out object[] args,
+            out string error)
         {
             args = null;
             error = null;
@@ -146,7 +147,13 @@ namespace ZanJhat.Core
             return true;
         }
 
-        protected bool TryParseArg(SubsystemConsole subsystemConsole, ComponentConsole executor, string token, CmdArgument arg, out object value, out string error)
+        protected bool TryParseArg(
+            SubsystemConsole subsystemConsole,
+            ComponentConsole executor,
+            string token,
+            CmdArgument arg,
+            out object value,
+            out string error)
         {
             value = null;
             error = null;
@@ -154,7 +161,6 @@ namespace ZanJhat.Core
             switch (arg.Type)
             {
                 case CmdArgType.Int:
-
                     if (int.TryParse(token, out int i))
                     {
                         value = i;
@@ -163,7 +169,6 @@ namespace ZanJhat.Core
                     return false;
 
                 case CmdArgType.Float:
-
                     if (float.TryParse(token, out float f))
                     {
                         value = f;
@@ -176,7 +181,6 @@ namespace ZanJhat.Core
                     return true;
 
                 case CmdArgType.Bool:
-
                     if (bool.TryParse(token, out bool b))
                     {
                         value = b;
@@ -196,103 +200,99 @@ namespace ZanJhat.Core
                     if (arg.CustomParser != null)
                     {
                         var result = arg.CustomParser(subsystemConsole, executor, token);
-
                         if (result.success)
                         {
                             value = result.value;
                             return true;
                         }
-
                         error = result.error;
                         return false;
                     }
                     return false;
-
             }
 
             return false;
         }
 
-        protected bool TryParsePlayer(SubsystemConsole subsystemConsole, ComponentConsole executor, string token, out List<ComponentPlayer> value)
+        protected bool TryParsePlayer(
+            SubsystemConsole subsystemConsole,
+            ComponentConsole executor,
+            string token,
+            out List<ComponentPlayer> value)
         {
-            SubsystemPlayers subsystemPlayers = subsystemConsole.m_subsystemPlayers;
-
+            var target = new PlayerTarget(token);
+            List<ComponentPlayer> resolved = target.Resolve(subsystemConsole, executor);
+            if (resolved.Count > 0)
+            {
+                value = resolved;
+                return true;
+            }
             value = null;
-            List<ComponentPlayer> players = new();
+            return false;
+        }
+    }
 
-            if (!token.StartsWith("@"))
-            {
-                foreach (ComponentPlayer p in subsystemPlayers.ComponentPlayers)
-                {
-                    if (p.PlayerData.Name == token)
-                    {
-                        players.Add(p);
-                        break;
-                    }
-                }
+    /// <summary>
+    /// Wraps a legacy <see cref="Command" /> so it can be executed and listed inside <see cref="TerminalApplication" />.
+    /// </summary>
+    internal class LegacyCommandAdapter : ICommand
+    {
+        private readonly Command m_legacyCommand;
 
-                if (players.Count > 0)
-                {
-                    value = players;
-                    return true;
-                }
+        public string[] RawArguments { get; set; } = Array.Empty<string>();
 
-                return false;
-            }
+        public LegacyCommandAdapter(Command legacyCommand)
+        {
+            m_legacyCommand = legacyCommand;
+        }
 
-            switch (token)
-            {
-                case "@a":
-                    players = subsystemPlayers.ComponentPlayers.ToList();
-                    break;
+        public ValueTask ExecuteAsync(IConsole console)
+        {
+            m_legacyCommand.Execute(console.SubsystemConsole, console.Executor, RawArguments ?? Array.Empty<string>());
+            return default;
+        }
 
-                case "@s":
-                    if (executor?.m_componentPlayer != null)
-                        players.Add(executor.m_componentPlayer);
-                    break;
+        public static CommandDescriptor CreateDescriptor(Command legacyCommand)
+        {
+            var propInfo = typeof(LegacyCommandAdapter).GetProperty(nameof(RawArguments));
+            var propDesc = PropertyDescriptor.FromPropertyInfo(propInfo);
+            var paramDesc = new CommandParameterDescriptor(
+                propDesc,
+                0,
+                "args",
+                false,
+                $"Legacy arguments ({legacyCommand.Usage})",
+                DefaultInputConverters.GetConverter(typeof(string[])),
+                Array.Empty<IInputValidator>());
 
-                case "@r":
-                    var list = subsystemPlayers.ComponentPlayers;
-                    if (list.Count > 0)
-                        players.Add(list[m_random.Int(list.Count)]);
-                    break;
-
-                default:
-                    return false;
-            }
-
-            value = players;
-            return true;
+            return new CommandDescriptor(
+                typeof(LegacyCommandAdapter),
+                legacyCommand.Name,
+                $"Usage: {legacyCommand.Usage}",
+                new CommandInputDescriptor[] { paramDesc },
+                null,
+                "Legacy",
+                () => new LegacyCommandAdapter(legacyCommand));
         }
     }
 
     public static class CommandParsers
     {
-        public static (bool success, object value, string error) ParseCoordinate(SubsystemConsole console, ComponentConsole executor, string input, float current)
+        public static (bool success, object value, string error) ParseCoordinate(
+            SubsystemConsole console,
+            ComponentConsole executor,
+            string input,
+            float current)
         {
-            if (string.IsNullOrWhiteSpace(input))
-                return (false, null, "Empty coordinate");
-
-            if (input == "~")
-                return (true, current, null);
-
-            if (input.StartsWith("~"))
+            try
             {
-                string part = input.Substring(1);
-
-                if (string.IsNullOrEmpty(part))
-                    return (true, current, null);
-
-                if (float.TryParse(part, out float offset))
-                    return (true, current + offset, null);
-
-                return (false, null, $"Invalid relative coordinate: {input}");
+                RelativeCoord coord = RelativeCoord.Parse(input);
+                return (true, coord.Resolve(current), null);
             }
-
-            if (float.TryParse(input, out float value))
-                return (true, value, null);
-
-            return (false, null, $"Invalid coordinate: {input}");
+            catch (Exception ex)
+            {
+                return (false, null, ex.Message);
+            }
         }
     }
 }
