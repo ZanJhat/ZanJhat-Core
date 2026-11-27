@@ -1,19 +1,19 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using Engine.Media;
 using Engine.Serialization;
+using Game;
 using GameEntitySystem;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Xml.Linq;
 using TemplatesDatabase;
-using System.IO;
-using System.Text;
 using XmlUtilities;
-using Game;
-using System.Diagnostics.CodeAnalysis;
 
 namespace ZanJhat.Core
 {
@@ -44,12 +44,12 @@ namespace ZanJhat.Core
                 {
                     m_targetModels = new List<ComponentModel>();
 
-                    // 1. Thêm model body
-                    ComponentModel bodyModel = ComponentCreatureModel != null ? ComponentCreatureModel : ComponentModel;
+                    // Thu thập model chính của thực thể
+                    ComponentModel bodyModel = ComponentCreatureModel ?? ComponentModel;
                     if (bodyModel != null)
                         m_targetModels.Add(bodyModel);
 
-                    // 2. Thêm quần áo ngoài (Áo giáp, mũ...)
+                    // Thu thập lớp trang bị/quần áo bên ngoài (nếu có)
                     ComponentModel outerClothing = Owner.Entity.FindComponent<ComponentOuterClothingModel>();
                     if (outerClothing != null)
                         m_targetModels.Add(outerClothing);
@@ -60,7 +60,7 @@ namespace ZanJhat.Core
         }
 
         public GlowingEffect(ComponentEffect owner, double duration)
-          : base(owner, duration)
+            : base(owner, duration)
         {
         }
 
@@ -69,21 +69,21 @@ namespace ZanJhat.Core
             if (TargetModels == null || TargetModels.Count == 0)
                 return;
 
+            // Lưu trạng thái render hiện tại của Display
             RasterizerState originalRasterizerState = Display.RasterizerState;
             DepthStencilState originalDepthState = Display.DepthStencilState;
             BlendState originalBlendState = Display.BlendState;
 
             Display.RasterizerState = OutlineRasterizerState;
 
-            // =========================================================
-            // PASS 1: TẠO BỨC TƯỜNG TÀNG HÌNH CHO TẤT CẢ CÁC LỚP MODEL
-            // =========================================================
+            // Pass 1: Ghi dữ liệu chiều sâu (Depth Mask) ẩn để che phần viền nằm bên trong model
             Display.DepthStencilState = DepthStencilState.Default;
             Display.BlendState = BlendState.AlphaBlend;
 
             foreach (ComponentModel model in TargetModels)
             {
-                if (model.Model == null || !model.IsVisibleForCamera) continue;
+                if (model.Model == null || !model.IsVisibleForCamera)
+                    continue;
 
                 Texture2D texture = model.TextureOverride;
                 OutlineShader.SetParameters(Matrix.Identity, Color.Transparent, Vector2.Zero, 0.001f, texture);
@@ -96,14 +96,19 @@ namespace ZanJhat.Core
 
                     foreach (ModelMeshPart meshPart in mesh.MeshParts)
                     {
-                        Display.DrawIndexed(PrimitiveType.TriangleList, OutlineShader, meshPart.VertexBuffer, meshPart.IndexBuffer, meshPart.StartIndex, meshPart.IndicesCount);
+                        Display.DrawIndexed(
+                            PrimitiveType.TriangleList,
+                            OutlineShader,
+                            meshPart.VertexBuffer,
+                            meshPart.IndexBuffer,
+                            meshPart.StartIndex,
+                            meshPart.IndicesCount
+                        );
                     }
                 }
             }
 
-            // =========================================================
-            // PASS 2: VẼ HÀO QUANG BAO BỌC
-            // =========================================================
+            // Pass 2: Vẽ lớp hào quang theo 8 hướng xung quanh model (4 hướng chính + 4 hướng chéo)
             Display.DepthStencilState = DepthStencilState.DepthRead;
             Display.BlendState = BlendState.Additive;
 
@@ -113,9 +118,9 @@ namespace ZanJhat.Core
 
             Vector2[] offsets = new Vector2[]
             {
-                new Vector2(width / aspectRatio, 0), new Vector2(-width / aspectRatio, 0),
-                new Vector2(0, width), new Vector2(0, -width),
-                new Vector2(diag / aspectRatio, diag), new Vector2(-diag / aspectRatio, diag),
+                new Vector2(width / aspectRatio, 0),  new Vector2(-width / aspectRatio, 0),
+                new Vector2(0, width),                new Vector2(0, -width),
+                new Vector2(diag / aspectRatio, diag),  new Vector2(-diag / aspectRatio, diag),
                 new Vector2(diag / aspectRatio, -diag), new Vector2(-diag / aspectRatio, -diag)
             };
 
@@ -123,10 +128,10 @@ namespace ZanJhat.Core
 
             foreach (Vector2 offset in offsets)
             {
-                // Lặp qua từng Model để vẽ
                 foreach (ComponentModel model in TargetModels)
                 {
-                    if (model.Model == null || !model.IsVisibleForCamera) continue;
+                    if (model.Model == null || !model.IsVisibleForCamera)
+                        continue;
 
                     Texture2D texture = model.TextureOverride;
                     OutlineShader.SetParameters(Matrix.Identity, glowColor, offset, 0.005f, texture);
@@ -139,13 +144,20 @@ namespace ZanJhat.Core
 
                         foreach (ModelMeshPart meshPart in mesh.MeshParts)
                         {
-                            Display.DrawIndexed(PrimitiveType.TriangleList, OutlineShader, meshPart.VertexBuffer, meshPart.IndexBuffer, meshPart.StartIndex, meshPart.IndicesCount);
+                            Display.DrawIndexed(
+                                PrimitiveType.TriangleList,
+                                OutlineShader,
+                                meshPart.VertexBuffer,
+                                meshPart.IndexBuffer,
+                                meshPart.StartIndex,
+                                meshPart.IndicesCount
+                            );
                         }
                     }
                 }
             }
 
-            // DỌN DẸP TRẢ LẠI STATE GỐC
+            // Khôi phục trạng thái render ban đầu
             Display.RasterizerState = originalRasterizerState;
             Display.DepthStencilState = originalDepthState;
             Display.BlendState = originalBlendState;
