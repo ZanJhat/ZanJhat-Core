@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using Engine.Media;
 using System;
@@ -150,7 +150,7 @@ namespace ZanJhat.Core
 
         public bool m_usedebug;
 
-        // --- Rainbow Properties ---
+        // --- Thuộc tính cầu vồng ---
         public bool RainbowColor { get; set; }
 
         public float RainbowDensity { get; set; }

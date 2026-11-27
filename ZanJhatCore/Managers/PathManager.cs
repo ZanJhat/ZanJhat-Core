@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using Engine.Media;
 using Engine.Serialization;
@@ -18,15 +18,15 @@ namespace ZanJhat.Core
 {
     public static class PathManager
     {
-        // Root
+        // Thư mục gốc
         public static readonly string RootDirectory = Path.Combine(ModsManager.DocPath, "ZanJhat");
 
-        // Directory
+        // Thư mục con
         public static readonly string ExportDirectory = Path.Combine(RootDirectory, "Export");
         public static readonly string LogsDirectory = Path.Combine(RootDirectory, "Logs");
         public static readonly string CinematicDirectory = Path.Combine(RootDirectory, "CinematicRecords");
 
-        // File
+        // Tệp tin
         //public static readonly string SettingsFile = Path.Combine(SettingsDirectory, "Settings.xml");
     }
 }

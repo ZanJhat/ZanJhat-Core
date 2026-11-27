@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -44,18 +44,18 @@ namespace ZanJhat.Core
         public List<MessageLogEntry> m_logs = new List<MessageLogEntry>();
 
         /// <summary>
-        /// History of executed command lines in the current session (used for Up/Down arrow navigation and /history).
+        /// Lịch sử các dòng lệnh đã thực thi trong phiên hiện tại (dùng cho phím Lên/Xuống và lệnh /history).
         /// </summary>
         public List<string> CommandHistory { get; } = new List<string>();
 
         /// <summary>
-        /// User-defined command aliases (e.g. "day" -> "time set day").
+        /// Các bí danh (alias) lệnh do người dùng định nghĩa (ví dụ: "day" -> "time set day").
         /// </summary>
         public Dictionary<string, string> Aliases { get; } =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
-        /// Session environment variables used for $var expansion and CommandOption.EnvironmentVariable fallback.
+        /// Các biến môi trường của phiên dùng để mở rộng <c>$var</c> / <c>${var}</c>.
         /// </summary>
         public Dictionary<string, string> EnvironmentVariables { get; } =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -68,10 +68,7 @@ namespace ZanJhat.Core
 
         public Game.Random m_random = new Game.Random();
 
-        public void ClearLogs()
-        {
-            m_logs.Clear();
-        }
+        public void ClearLogs() => m_logs.Clear();
 
         internal void AddSystemLine(MessageType type, string content)
         {
@@ -152,35 +149,35 @@ namespace ZanJhat.Core
             }
         }
 
-        public bool IsCommand(string input)
+        public bool IsCommand(string input) => !string.IsNullOrWhiteSpace(input) && input.StartsWith("/");
+
+        public IReadOnlyDictionary<string, string> BuildEffectiveVariables(ComponentConsole executor)
         {
-            return !string.IsNullOrWhiteSpace(input) && input.StartsWith("/");
+            CommandSource source = executor != null
+                ? CommandSource.FromPlayer(this, executor)
+                : CommandSource.FromSystem(this);
+            return BuildEffectiveVariables(source);
         }
 
-        /// <summary>
-        /// Builds the dictionary of session + live gameplay variables ($x, $y, $z, $pos, $player, $seed, $time, $gamemode).
-        /// </summary>
-        public IReadOnlyDictionary<string, string> BuildEffectiveVariables(ComponentConsole executor)
+        public IReadOnlyDictionary<string, string> BuildEffectiveVariables(CommandSource source)
         {
             var vars = new Dictionary<string, string>(EnvironmentVariables, StringComparer.OrdinalIgnoreCase);
 
-            if (executor?.m_componentPlayer != null)
+            if (source != null)
             {
-                ComponentPlayer player = executor.m_componentPlayer;
-                vars["player"] = player.PlayerData?.Name ?? "Player";
+                vars["source"] = source.Name;
 
-                ComponentBody body = player.ComponentBody;
-                if (body != null)
-                {
-                    Vector3 pos = body.Position;
-                    string sx = pos.X.ToString("0.##", CultureInfo.InvariantCulture);
-                    string sy = pos.Y.ToString("0.##", CultureInfo.InvariantCulture);
-                    string sz = pos.Z.ToString("0.##", CultureInfo.InvariantCulture);
-                    vars["x"] = sx;
-                    vars["y"] = sy;
-                    vars["z"] = sz;
-                    vars["pos"] = $"{sx} {sy} {sz}";
-                }
+                Vector3 pos = source.Position;
+                string sx = pos.X.ToString("0.##", CultureInfo.InvariantCulture);
+                string sy = pos.Y.ToString("0.##", CultureInfo.InvariantCulture);
+                string sz = pos.Z.ToString("0.##", CultureInfo.InvariantCulture);
+                vars["x"] = sx;
+                vars["y"] = sy;
+                vars["z"] = sz;
+                vars["pos"] = $"{sx} {sy} {sz}";
+
+                if (source.Player != null)
+                    vars["player"] = source.Player.PlayerData?.Name ?? "Player";
             }
 
             if (m_subsystemGameInfo != null)
@@ -188,56 +185,93 @@ namespace ZanJhat.Core
                 vars["seed"] = m_subsystemGameInfo.WorldSeed.ToString(CultureInfo.InvariantCulture);
                 vars["time"] = m_subsystemGameInfo.TotalElapsedGameTime.ToString("0.0", CultureInfo.InvariantCulture);
                 if (m_subsystemGameInfo.WorldSettings != null)
-                {
                     vars["gamemode"] = m_subsystemGameInfo.WorldSettings.GameMode.ToString();
-                }
             }
 
             return vars;
         }
 
-        public bool ExecuteCommand(ComponentConsole executor, string commandText)
+        /// <summary>
+        /// Điểm vào chuẩn cho Command Block (Impulse / Chain / Repeat): thực thi lệnh tại tọa độ khối
+        /// thông qua Mojang Brigadier 1.3.11 và trả về <see cref="CommandExecutionResult" />.
+        /// </summary>
+        public CommandExecutionResult ExecuteCommandBlock(
+            Vector3 blockPosition,
+            string commandText,
+            string blockName = "CommandBlock",
+            bool silent = false,
+            bool mirrorToConsole = false,
+            int permissionLevel = 2)
         {
-            if (!IsCommand(commandText))
-                return false;
+            CommandSource source = CommandSource.FromCommandBlock(
+                this, blockPosition, blockName, silent, permissionLevel);
+            return ExecuteCommandFromSource(source, commandText, mirrorToConsole);
+        }
 
-            if (CommandManager.Application == null)
-            {
+        /// <summary>
+        /// Thực thi một lệnh hoặc chuỗi lệnh nối tiếp (<c>;</c> / <c>&amp;&amp;</c>) từ bất kỳ <see cref="CommandSource" /> nào
+        /// bằng <see cref="CommandDispatcher{TSource}" /> của Mojang Brigadier 1.3.11.
+        /// </summary>
+        public CommandExecutionResult ExecuteCommandFromSource(
+            CommandSource source,
+            string commandText,
+            bool mirrorToConsole = false)
+        {
+            if (string.IsNullOrWhiteSpace(commandText))
+                return CommandExecutionResult.Fail("Empty command.");
+
+            if (CommandManager.Dispatcher == null)
                 CommandManager.Initialize();
-            }
 
-            IReadOnlyDictionary<string, string> effectiveVars = BuildEffectiveVariables(executor);
-            List<string> segments = CommandLineTokenizer.SplitChainedCommands(commandText);
+            CommandSource effectiveSource = source ?? CommandSource.FromSystem(this);
+            IReadOnlyDictionary<string, string> effectiveVars = BuildEffectiveVariables(effectiveSource);
+            List<ChainedCommandSegment> segments = CommandTokenizer.SplitChainedCommandSegments(commandText);
 
             bool allSucceeded = true;
+            bool previousSucceeded = true;
+            int totalSuccessCount = 0;
+            int lastExitCode = 0;
+            var outputs = new List<string>();
+            var errors = new List<string>();
 
-            foreach (string segment in segments)
+            bool useBlockConsole = effectiveSource.SourceType == CommandSourceType.CommandBlock || effectiveSource.Silent;
+
+            foreach (ChainedCommandSegment chained in segments)
             {
-                List<string> tokens = CommandLineTokenizer.Tokenize(segment, effectiveVars);
-                if (tokens.Count == 0)
+                if (chained.RequirePreviousSuccess && !previousSucceeded)
+                    break;
+
+                string segment = chained.Command.Trim();
+                if (segment.StartsWith("/"))
+                    segment = segment.Substring(1).TrimStart();
+
+                if (string.IsNullOrWhiteSpace(segment))
                     continue;
 
-                // Expand user-defined alias if the first token matches
-                if (Aliases.TryGetValue(tokens[0], out string aliasExpansion))
+                segment = CommandTokenizer.ExpandVariables(segment, effectiveVars);
+
+                // Mở rộng alias do người dùng định nghĩa nếu từ đầu tiên khớp
+                string[] headSplit = segment.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
+                if (headSplit.Length > 0 && Aliases.TryGetValue(headSplit[0], out string aliasExpansion))
                 {
-                    List<string> expandedTokens = CommandLineTokenizer.Tokenize(aliasExpansion, effectiveVars);
-                    expandedTokens.AddRange(tokens.Skip(1));
-                    tokens = expandedTokens;
-                    if (tokens.Count == 0)
-                        continue;
+                    string expanded = CommandTokenizer.ExpandVariables(aliasExpansion, effectiveVars);
+                    segment = headSplit.Length > 1 ? $"{expanded} {headSplit[1]}" : expanded;
+                    headSplit = segment.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
                 }
 
-                string cmdName = tokens[0].ToLowerInvariant();
-                string[] rawArgs = tokens.Skip(1).ToArray();
+                string cmdName = headSplit.Length > 0 ? headSplit[0].ToLowerInvariant() : string.Empty;
+                string[] rawArgs = headSplit.Length > 1
+                    ? headSplit[1].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                    : Array.Empty<string>();
 
-                // Invoke pre-execution hook
+                // Gọi hook tiền thực thi
                 Func<ComponentConsole, string, string[], bool> handlers = CommandExecuting;
                 if (handlers != null)
                 {
                     bool cancelled = false;
                     foreach (Func<ComponentConsole, string, string[], bool> handler in handlers.GetInvocationList())
                     {
-                        if (!handler(executor, cmdName, rawArgs))
+                        if (!handler(effectiveSource.Executor, cmdName, rawArgs))
                         {
                             cancelled = true;
                             break;
@@ -247,36 +281,90 @@ namespace ZanJhat.Core
                         continue;
                 }
 
-                var console = new SurvivalcraftConsole(this, executor);
-                int exitCode = CommandManager.Application
-                    .RunAsync(console, tokens, effectiveVars)
-                    .GetAwaiter()
-                    .GetResult();
+                IConsole console = effectiveSource.Console ?? (useBlockConsole
+                    ? (IConsole)new CommandBlockConsole(effectiveSource, mirrorToConsole)
+                    : new SurvivalcraftConsole(effectiveSource));
 
-                bool success = exitCode == 0;
-                allSucceeded &= success;
-                CommandExecuted?.Invoke(executor, cmdName, rawArgs, success);
+                CommandSource runSource = effectiveSource.WithConsole(console);
+                console.ResetColor();
+                console.SuccessCount = 0;
+
+                int exitCode = 0;
+                try
+                {
+                    int brigadierResult = CommandManager.Dispatcher.Execute(segment, runSource);
+                    console.SuccessCount = brigadierResult;
+                    exitCode = brigadierResult > 0 ? 0 : 1;
+                }
+                catch (CommandSyntaxException ex)
+                {
+                    console.WriteError(ex.Message);
+                    exitCode = 1;
+                }
+                catch (Exception ex)
+                {
+                    console.WriteError($"Command error: {ex.Message}");
+                    exitCode = 1;
+                }
+
+                CommandExecutionResult segResult;
+                if (console is CommandBlockConsole cbConsole)
+                {
+                    segResult = cbConsole.ToResult(exitCode);
+                }
+                else
+                {
+                    if (console is SurvivalcraftConsole scConsole)
+                        scConsole.FlushAll();
+                    bool ok = exitCode == 0;
+                    segResult = new CommandExecutionResult(ok, ok ? Math.Max(1, console.SuccessCount) : 0, exitCode);
+                }
+
+                runSource.NotifyResult(segResult);
+
+                previousSucceeded = segResult.Success;
+                allSucceeded &= segResult.Success;
+                totalSuccessCount += segResult.SuccessCount;
+                lastExitCode = segResult.ExitCode;
+
+                if (!string.IsNullOrWhiteSpace(segResult.LastOutput))
+                    outputs.Add(segResult.LastOutput);
+                if (!string.IsNullOrWhiteSpace(segResult.ErrorOutput))
+                    errors.Add(segResult.ErrorOutput);
+
+                CommandExecuted?.Invoke(effectiveSource.Executor, cmdName, rawArgs, segResult.Success);
             }
 
-            return allSucceeded;
+            return new CommandExecutionResult(
+                allSucceeded,
+                allSucceeded ? totalSuccessCount : 0,
+                allSucceeded ? 0 : (lastExitCode == 0 ? 1 : lastExitCode),
+                string.Join("\n", outputs),
+                string.Join("\n", errors));
+        }
+
+        public bool ExecuteCommand(ComponentConsole executor, string commandText)
+        {
+            if (!IsCommand(commandText))
+                return false;
+
+            CommandSource source = executor != null
+                ? CommandSource.FromPlayer(this, executor)
+                : CommandSource.FromSystem(this);
+
+            return ExecuteCommandFromSource(source, commandText, mirrorToConsole: true).Success;
         }
 
         public virtual Color GetColor(MessageType type)
         {
             switch (type)
             {
-                case MessageType.Chat:
-                    return Color.White;
-                case MessageType.Command:
-                    return ColorPalette.GameAccentColor;
-                case MessageType.Info:
-                    return Color.LightGray;
-                case MessageType.Warning:
-                    return Color.Yellow;
-                case MessageType.Error:
-                    return new Color(255, 90, 90);
-                default:
-                    return Color.White;
+                case MessageType.Chat: return Color.White;
+                case MessageType.Command: return ColorPalette.GameAccentColor;
+                case MessageType.Info: return Color.LightGray;
+                case MessageType.Warning: return Color.Yellow;
+                case MessageType.Error: return new Color(255, 90, 90);
+                default: return Color.White;
             }
         }
 
@@ -291,10 +379,8 @@ namespace ZanJhat.Core
             m_subsystemMovingBlocks = Project.FindSubsystem<SubsystemMovingBlocks>(true);
             m_subsystemPlayers = Project.FindSubsystem<SubsystemPlayers>(true);
 
-            if (CommandManager.Application == null)
-            {
+            if (CommandManager.Dispatcher == null)
                 CommandManager.Initialize();
-            }
         }
 
         public override void Save(ValuesDictionary valuesDictionary)

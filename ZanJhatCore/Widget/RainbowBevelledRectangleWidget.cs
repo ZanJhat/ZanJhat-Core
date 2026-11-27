@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using System;
 using System.Linq;
@@ -197,7 +197,7 @@ namespace ZanJhat.Core
 
         public Vector2 TextureOffset => Vector2.Zero;
 
-        // == Rainbow Properties ==
+        // == Thuộc tính cầu vồng ==
         public bool OutlineRainbowColor { get; set; }
 
         public float RainbowDensity { get; set; }
@@ -357,7 +357,7 @@ namespace ZanJhat.Core
         }
 
         // ============================================
-        // Rainbow Vertex Processors
+        // Bộ xử lý đỉnh cầu vồng
         // ============================================
 
         private void ApplyRainbowToFlat(FlatBatch2D batch, FlatBatch2D cachedBatch, int startIdx, int endIdx)

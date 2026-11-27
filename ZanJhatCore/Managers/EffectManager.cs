@@ -7,7 +7,7 @@ namespace ZanJhat.Core
 {
     public static class EffectManager
     {
-        private static Dictionary<string, Func<ComponentEffect, double, Effect>> m_factories = new Dictionary<string, Func<ComponentEffect, double, Effect>>();
+        private static Dictionary<string, Func<ComponentEffect, double, Effect>> m_factories = new Dictionary<string, Func<ComponentEffect, double, Effect>>(StringComparer.OrdinalIgnoreCase);
 
         public static void Initialize()
         {
@@ -26,9 +26,11 @@ namespace ZanJhat.Core
                 Log.Warning($"[EffectManager] Duplicate registration for effect '{effectName}'. Ignored.");
         }
 
+        public static IEnumerable<string> GetRegisteredEffectNames() => m_factories.Keys;
+
         public static Effect CreateEffect(string effectName, ComponentEffect owner, double endTime = 0.0)
         {
-            if (m_factories.TryGetValue(effectName, out var factory))
+            if (effectName != null && m_factories.TryGetValue(effectName, out var factory))
                 return factory(owner, endTime);
 
             Log.Warning($"[EffectManager] Effect '{effectName}' not found. Returning null.");

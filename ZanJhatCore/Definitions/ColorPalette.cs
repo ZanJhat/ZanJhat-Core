@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Collections.Generic;
 using Engine;
@@ -16,13 +16,13 @@ namespace ZanJhat.Core
 
         public static readonly Color[] RainbowColors =
         {
-            new Color(255, 0, 0), // Red
-            new Color(255, 127, 0), // Orange
-            new Color(255, 255, 0), // Yellow
-            new Color(0, 255, 0), // Green
-            new Color(0, 0, 255), // Blue
-            new Color(75, 0, 130), // Indigo
-            new Color(148, 0, 211) // Violet
+            new Color(255, 0, 0), // Đỏ
+            new Color(255, 127, 0), // Cam
+            new Color(255, 255, 0), // Vàng
+            new Color(0, 255, 0), // Xanh lá
+            new Color(0, 0, 255), // Xanh dương
+            new Color(75, 0, 130), // Chàm
+            new Color(148, 0, 211) // Tím
 };
     }
 }

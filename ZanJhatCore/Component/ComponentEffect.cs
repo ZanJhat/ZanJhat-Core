@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using Engine.Media;
 using Engine.Serialization;
@@ -38,7 +38,7 @@ namespace ZanJhat.Core
 
         public EffectSettings m_effectSettings;
         public float Scale => m_effectSettings.Scale;
-        // Last settings
+        // Cài đặt gần nhất
         public float m_lastScale;
         public LayoutDirection m_lastLayoutDirection;
 

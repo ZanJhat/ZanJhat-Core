@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Xml.Linq;
@@ -9,17 +9,18 @@ using Game;
 namespace ZanJhat.Core
 {
     /// <summary>
-    /// Interactive Survivalcraft 2 Terminal Dialog featuring:
-    /// - Multi-color RichText log rendering (<see cref="RichTextParser" />)
-    /// - Live contextual Autocomplete suggestion bar (touch chips + Tab key completion)
-    /// - Command History navigation (Up/Down arrow keys + touch Prev/Next buttons)
-    /// - One-tap Clear & Copy Log buttons
+    /// Hộp thoại Command Console tương tác cho Survivalcraft 2 với các tính năng:
+    /// - Hiển thị log RichText đa màu sắc (<see cref="RichTextParser" />)
+    /// - Thanh gợi ý tự động hoàn thành theo ngữ cảnh trực tiếp (nút chạm + phím Tab)
+    /// - Điều hướng lịch sử lệnh (phím mũi tên Lên/Xuống + nút Trước/Sau cảm ứng)
+    /// - Nút Xóa và Sao chép toàn bộ log chỉ với một chạm
     /// </summary>
     public class ConsoleDialog : Dialog
     {
         public ComponentConsole m_componentConsole;
 
         public StackPanelWidget m_logStackPanel;
+        public Widget m_suggestionBar;
         public StackPanelWidget m_suggestionStackPanel;
         public BevelledButtonWidget m_qcButton;
         public TextBoxWidget m_inputTextBox;
@@ -36,9 +37,9 @@ namespace ZanJhat.Core
         private int m_historyIndex = -1;
         private string m_draftInput = string.Empty;
         private string m_lastAutocompleteQuery = null;
-        private List<CompletionSuggestion> m_currentSuggestions = new List<CompletionSuggestion>();
-        private readonly List<(BevelledButtonWidget Button, CompletionSuggestion Suggestion)> m_suggestionButtons =
-            new List<(BevelledButtonWidget, CompletionSuggestion)>();
+        private List<(string DisplayText, string ReplacementLine, int NewCaret)> m_currentSuggestions = new List<(string, string, int)>();
+        private readonly List<(BevelledButtonWidget Button, string ReplacementLine, int NewCaret)> m_suggestionButtons =
+            new List<(BevelledButtonWidget, string, int)>();
 
         public ConsoleDialog(ComponentConsole componentConsole)
         {
@@ -48,6 +49,7 @@ namespace ZanJhat.Core
             m_componentConsole = componentConsole;
 
             m_logStackPanel = Children.Find<StackPanelWidget>("LogStackPanel");
+            m_suggestionBar = Children.Find<Widget>("SuggestionBar", false);
             m_suggestionStackPanel = Children.Find<StackPanelWidget>("SuggestionStackPanel", false);
             m_qcButton = Children.Find<BevelledButtonWidget>("QCButton");
             m_inputTextBox = Children.Find<TextBoxWidget>("InputTextBox");
@@ -84,13 +86,20 @@ namespace ZanJhat.Core
 
         public override void Update()
         {
+            // Tắt lớp phủ tối mặc định của DialogsManager để giữ nền đen trong suốt toàn màn hình kiểu Minecraft
+            if (DialogsManager.m_animationData.TryGetValue(this, out DialogsManager.AnimationData animData) &&
+                animData.CoverWidget != null &&
+                animData.CoverWidget.FillColor.A != 0)
+            {
+                animData.CoverWidget.FillColor = Color.Transparent;
+            }
             if (m_scrollPending)
             {
                 ScrollToBottom();
                 m_scrollPending = false;
             }
 
-            // Quick '/' command prefix toggle button
+            // Nút bật/tắt nhanh tiền tố lệnh '/'
             if (m_qcButton != null && m_qcButton.IsClicked && m_inputTextBox != null)
             {
                 if (string.IsNullOrEmpty(m_inputTextBox.Text))
@@ -108,7 +117,7 @@ namespace ZanJhat.Core
                 m_inputTextBox.HasFocus = true;
             }
 
-            // History navigation buttons (touch/mobile friendly) + keyboard Up/Down arrows
+            // Các nút điều hướng lịch sử (thân thiện cảm ứng/di động) + phím mũi tên Lên/Xuống
             if ((m_historyPrevButton != null && m_historyPrevButton.IsClicked) ||
                 (m_inputTextBox != null && m_inputTextBox.HasFocus && Keyboard.IsKeyDownOnce(Key.UpArrow)))
             {
@@ -121,10 +130,10 @@ namespace ZanJhat.Core
                 NavigateHistory(1);
             }
 
-            // Tab key autocomplete on PC
+            // Tự động hoàn thành bằng phím Tab trên PC
             if (m_inputTextBox != null && m_inputTextBox.HasFocus && Keyboard.IsKeyDownOnce(Key.Tab))
             {
-                // Remove literal '	' if TextBoxWidget inserted one
+                // Xóa ký tự '	' nếu TextBoxWidget tự chèn vào
                 if (m_inputTextBox.Text.Contains('\t'))
                 {
                     m_inputTextBox.Text = m_inputTextBox.Text.Replace("\t", "");
@@ -132,35 +141,41 @@ namespace ZanJhat.Core
 
                 if (m_currentSuggestions.Count > 0)
                 {
-                    ApplySuggestion(m_currentSuggestions[0]);
+                    ApplySuggestion(m_currentSuggestions[0].ReplacementLine, m_currentSuggestions[0].NewCaret);
                 }
             }
 
-            // Check suggestion chip clicks
+            // Cập nhật lại gợi ý khi người dùng di chuyển con trỏ giữa dòng lệnh
+            if (m_inputTextBox != null && m_inputTextBox.HasFocus)
+            {
+                RefreshAutocompleteSuggestions();
+            }
+
+            // Kiểm tra nhấn vào các nút gợi ý
             for (int i = 0; i < m_suggestionButtons.Count; i++)
             {
                 var item = m_suggestionButtons[i];
                 if (item.Button.IsClicked)
                 {
-                    ApplySuggestion(item.Suggestion);
+                    ApplySuggestion(item.ReplacementLine, item.NewCaret);
                     break;
                 }
             }
 
-            // Clear button
+            // Nút Xóa
             if (m_clearButton != null && m_clearButton.IsClicked)
             {
                 m_componentConsole?.m_subsystemConsole?.ClearLogs();
                 UpdateLogUI();
             }
 
-            // Copy all logs to clipboard button
+            // Nút sao chép toàn bộ log vào bộ nhớ tạm
             if (m_copyButton != null && m_copyButton.IsClicked)
             {
                 CopyLogsToClipboard();
             }
 
-            // Send button
+            // Nút Gửi
             if (m_sendButton != null && m_sendButton.IsClicked)
             {
                 SubmitCurrentInput();
@@ -228,21 +243,23 @@ namespace ZanJhat.Core
             }
         }
 
-        private void SetInputText(string text)
+        private void SetInputText(string text, int? caretPos = null)
         {
             if (m_inputTextBox == null)
                 return;
 
             m_inputTextBox.Text = text ?? string.Empty;
-            m_inputTextBox.Caret = m_inputTextBox.Text.Length;
+            m_inputTextBox.Caret = caretPos.HasValue
+                ? Math.Clamp(caretPos.Value, 0, m_inputTextBox.Text.Length)
+                : m_inputTextBox.Text.Length;
             RefreshAutocompleteSuggestions();
         }
 
-        private void ApplySuggestion(CompletionSuggestion suggestion)
+        private void ApplySuggestion(string replacementLine, int newCaret)
         {
-            if (!string.IsNullOrEmpty(suggestion.ReplacementLine))
+            if (!string.IsNullOrEmpty(replacementLine))
             {
-                SetInputText(suggestion.ReplacementLine);
+                SetInputText(replacementLine, newCaret);
                 if (m_inputTextBox != null)
                 {
                     m_inputTextBox.HasFocus = true;
@@ -256,41 +273,79 @@ namespace ZanJhat.Core
                 return;
 
             string currentText = m_inputTextBox.Text ?? string.Empty;
-            if (currentText == m_lastAutocompleteQuery)
+            int caret = Math.Clamp(m_inputTextBox.Caret, 0, currentText.Length);
+            string cacheKey = $"{caret}:{currentText}";
+            if (cacheKey == m_lastAutocompleteQuery)
                 return;
 
-            m_lastAutocompleteQuery = currentText;
+            m_lastAutocompleteQuery = cacheKey;
             m_suggestionStackPanel.Children.Clear();
             m_suggestionButtons.Clear();
             m_currentSuggestions.Clear();
+            if (m_suggestionBar != null) m_suggestionBar.IsVisible = false;
 
-            if (!currentText.TrimStart().StartsWith("/"))
+            string trimmedStart = currentText.TrimStart();
+            if (!trimmedStart.StartsWith("/"))
                 return;
 
-            CommandRootDescriptor root = CommandManager.Application?.Root;
-            if (root == null)
+            int leadingSpaces = currentText.Length - trimmedStart.Length;
+            if (caret <= leadingSpaces)
                 return;
 
-            m_currentSuggestions = CommandAutoCompleter.GetSuggestions(
-                currentText,
-                root,
-                m_componentConsole?.m_subsystemConsole,
-                5);
+            if (CommandManager.Dispatcher == null)
+                CommandManager.Initialize();
 
-            foreach (CompletionSuggestion suggestion in m_currentSuggestions)
+            string prefix = currentText.Substring(0, leadingSpaces + 1);
+            string body = currentText.Substring(leadingSpaces + 1);
+            int bodyCursor = Math.Clamp(caret - (leadingSpaces + 1), 0, body.Length);
+
+            CommandSource previewSource = m_componentConsole != null
+                ? CommandSource.FromPlayer(m_componentConsole.m_subsystemConsole, m_componentConsole)
+                : CommandSource.FromSystem(m_componentConsole?.m_subsystemConsole);
+
+            Suggestions brigSuggestions;
+            try
             {
+                ParseResults<CommandSource> parse = CommandManager.Dispatcher.Parse(body, previewSource);
+                brigSuggestions = CommandManager.Dispatcher
+                    .GetCompletionSuggestions(parse, bodyCursor)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+            catch (Exception)
+            {
+                return;
+            }
+
+            int limit = Math.Min(6, brigSuggestions.List.Count);
+            for (int i = 0; i < limit; i++)
+            {
+                Suggestion suggestion = brigSuggestions.List[i];
+                string display = suggestion.Text;
+                string appliedBody = suggestion.Apply(body);
+                bool addSpace = suggestion.Range.End >= body.Length
+                    && !display.StartsWith("@", StringComparison.Ordinal)
+                    && !display.StartsWith("~", StringComparison.Ordinal)
+                    && !display.EndsWith("=", StringComparison.Ordinal);
+
+                string applied = prefix + appliedBody + (addSpace ? " " : string.Empty);
+                int newCaret = prefix.Length + suggestion.Range.Start + display.Length + (addSpace ? 1 : 0);
+                m_currentSuggestions.Add((display, applied, newCaret));
+
                 var chipButton = new BevelledButtonWidget
                 {
-                    Text = suggestion.DisplayText,
+                    Text = display,
                     FontScale = 0.72f,
-                    Size = new Vector2(MathUtils.Max(78f, suggestion.DisplayText.Length * 11f + 22f), 32f),
+                    Size = new Vector2(MathUtils.Max(78f, display.Length * 11f + 22f), 36f),
                     Margin = new Vector2(3f, 0f),
                     HorizontalAlignment = WidgetAlignment.Near,
                     VerticalAlignment = WidgetAlignment.Center
                 };
                 m_suggestionStackPanel.Children.Add(chipButton);
-                m_suggestionButtons.Add((chipButton, suggestion));
+                m_suggestionButtons.Add((chipButton, applied, newCaret));
             }
+            if (m_suggestionBar != null)
+                m_suggestionBar.IsVisible = m_currentSuggestions.Count > 0;
         }
 
         private void CopyLogsToClipboard()
@@ -307,7 +362,7 @@ namespace ZanJhat.Core
             }
 
             ClipboardManager.ClipboardString = sb.ToString();
-            sub.AddSystemLine(MessageType.Info, "<color=90,235,105>Copied terminal logs to clipboard.</color>");
+            sub.AddSystemLine(MessageType.Info, "<color=90,235,105>Copied console logs to clipboard.</color>");
         }
 
         private static string StripRichTextTags(string input)
@@ -352,6 +407,9 @@ namespace ZanJhat.Core
             if (hasRichTags)
             {
                 string fullRichLine = $" [{type}] {senderPrefix}{content}";
+                float availableWidth = m_logStackPanel.ParentWidget != null && m_logStackPanel.ParentWidget.ActualSize.X > 100f
+                    ? m_logStackPanel.ParentWidget.ActualSize.X - 24f
+                    : (ActualSize.X > 100f ? ActualSize.X - 32f : 1000f);
                 WidgetUtils.AddRichText(
                     m_logStackPanel,
                     fullRichLine,
@@ -361,7 +419,7 @@ namespace ZanJhat.Core
                     WidgetAlignment.Center,
                     WidgetAlignment.Near,
                     wordWrap: true,
-                    maxWidth: 610f);
+                    maxWidth: availableWidth);
             }
             else
             {

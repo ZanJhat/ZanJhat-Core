@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -8,38 +8,21 @@ using Game;
 namespace ZanJhat.Core
 {
     /// <summary>
-    /// Central registry and coordinator for the ZanJhat Core Terminal & CliFx Command Engine.
-    /// Automatically discovers <see cref="CommandAttribute" /> classes across ZanJhat Core and loaded mods,
-    /// while maintaining full backward compatibility with legacy <see cref="Command" /> registrations.
+    /// Bộ đăng ký và điều phối trung tâm cho hệ thống Command thuần Mojang Brigadier 1.3.11 của ZanJhat Core.
+    /// Tự động quét mọi lớp triển khai <see cref="ICommandRegistrar" /> trong ZanJhat Core và các mod đã nạp (<c>ModsManager.Dlls</c>).
     /// </summary>
     public static class CommandManager
     {
-        private static readonly Dictionary<string, CommandDescriptor> m_descriptors =
-            new Dictionary<string, CommandDescriptor>(StringComparer.OrdinalIgnoreCase);
-
-        private static readonly Dictionary<string, Command> m_legacyCommands =
-            new Dictionary<string, Command>(StringComparer.OrdinalIgnoreCase);
-
-        public static TerminalApplication Application { get; private set; }
+        public static CommandDispatcher<CommandSource> Dispatcher { get; private set; }
 
         public static void Initialize()
         {
-            m_descriptors.Clear();
-            m_legacyCommands.Clear();
+            Dispatcher = new CommandDispatcher<CommandSource>();
 
-            var builder = new TerminalApplicationBuilder()
-                .SetTitle("ZanJhat Core Terminal")
-                .SetExecutableName("/")
-                .SetVersion("v3.0.0")
-                .SetDescription("CliFx-inspired interactive terminal for ZanJhat Core and Survivalcraft 2 API.")
-                .AllowPreviewMode("ZANJHAT_PREVIEW");
-
-            Application = builder.Build();
-
-            // 1. Register all [Command] classes in ZanJhatCore assembly
+            // 1. Quét và đăng ký toàn bộ lệnh tích hợp sẵn trong assembly ZanJhatCore
             RegisterAssembly(typeof(CommandManager).Assembly);
 
-            // 2. Automatically scan all loaded mod assemblies in Survivalcraft 2 API ModsManager.Dlls
+            // 2. Tự động quét toàn bộ assembly mod phụ thuộc đã nạp trong ModsManager.Dlls
             if (ModsManager.Dlls != null)
             {
                 foreach (Assembly modAssembly in ModsManager.Dlls.Values)
@@ -53,12 +36,16 @@ namespace ZanJhat.Core
         }
 
         /// <summary>
-        /// Scans an assembly for non-abstract classes implementing <see cref="ICommand" /> and decorated with <see cref="CommandAttribute" />.
+        /// Quét một assembly để tìm các lớp không trừu tượng triển khai <see cref="ICommandRegistrar" />
+        /// và gọi <see cref="ICommandRegistrar.Register" /> lên <see cref="Dispatcher" />.
         /// </summary>
         public static void RegisterAssembly(Assembly assembly)
         {
             if (assembly == null)
                 return;
+
+            if (Dispatcher == null)
+                Dispatcher = new CommandDispatcher<CommandSource>();
 
             Type[] types;
             try
@@ -80,110 +67,49 @@ namespace ZanJhat.Core
                 if (type == null || type.IsAbstract || type.IsInterface)
                     continue;
 
-                if (typeof(ICommand).IsAssignableFrom(type) &&
-                    type.GetCustomAttribute<CommandAttribute>(false) != null)
+                if (typeof(ICommandRegistrar).IsAssignableFrom(type))
                 {
                     try
                     {
-                        CommandDescriptor descriptor = CommandDescriptor.Resolve(type);
-                        Register(descriptor);
+                        var registrar = (ICommandRegistrar)Activator.CreateInstance(type, nonPublic: true);
+                        registrar?.Register(Dispatcher);
                     }
                     catch (Exception ex)
                     {
-                        Log.Warning($"[CommandManager] Failed to register command '{type.FullName}': {ex.Message}");
+                        Log.Warning($"[CommandManager] Failed to register commands from '{type.FullName}': {ex.Message}");
                     }
                 }
             }
         }
 
         /// <summary>
-        /// Registers a strongly-typed CliFx-style <see cref="ICommand" /> class.
+        /// Đăng ký trực tiếp một cây lệnh Brigadier vào <see cref="Dispatcher" />.
         /// </summary>
-        public static void Register<TCommand>()
-            where TCommand : ICommand
+        public static LiteralCommandNode<CommandSource> Register(LiteralArgumentBuilder<CommandSource> command)
         {
-            Register(typeof(TCommand));
-        }
-
-        /// <summary>
-        /// Registers a <see cref="ICommand" /> type by resolving its attributes.
-        /// </summary>
-        public static void Register(Type commandType)
-        {
-            CommandDescriptor descriptor = CommandDescriptor.Resolve(commandType);
-            Register(descriptor);
-        }
-
-        /// <summary>
-        /// Registers a pre-built <see cref="CommandDescriptor" />.
-        /// </summary>
-        public static void Register(CommandDescriptor descriptor)
-        {
-            if (descriptor == null)
-                return;
-
-            string key = descriptor.Name ?? "<default>";
-            m_descriptors[key] = descriptor;
-            RebuildApplicationRoot();
-        }
-
-        /// <summary>
-        /// Registers a legacy <see cref="Command" /> instance and bridges it into the new Terminal engine.
-        /// </summary>
-        public static void Register(Command command)
-        {
-            if (command == null || string.IsNullOrWhiteSpace(command.Name))
-                return;
-
-            string name = command.Name.ToLowerInvariant();
-            m_legacyCommands[name] = command;
-
-            if (!m_descriptors.ContainsKey(name))
-            {
-                CommandDescriptor bridged = LegacyCommandAdapter.CreateDescriptor(command);
-                m_descriptors[name] = bridged;
-                RebuildApplicationRoot();
-            }
-        }
-
-        public static bool Unregister(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name))
-                return false;
-
-            bool removedDesc = m_descriptors.Remove(name.Trim());
-            bool removedLegacy = m_legacyCommands.Remove(name.Trim().ToLowerInvariant());
-
-            if (removedDesc)
-                RebuildApplicationRoot();
-
-            return removedDesc || removedLegacy;
-        }
-
-        public static IEnumerable<CommandDescriptor> GetAllDescriptors() => m_descriptors.Values;
-
-        public static IEnumerable<Command> GetAll() => m_legacyCommands.Values;
-
-        public static bool TryGetDescriptor(string name, out CommandDescriptor descriptor)
-        {
-            descriptor = Application?.Root.TryFindCommand(name);
-            return descriptor != null;
-        }
-
-        public static bool TryGet(string name, out Command command)
-        {
-            return m_legacyCommands.TryGetValue(name.ToLowerInvariant(), out command);
-        }
-
-        private static void RebuildApplicationRoot()
-        {
-            if (Application == null)
-            {
+            if (Dispatcher == null)
                 Initialize();
-                return;
-            }
 
-            Application.RebuildRoot(m_descriptors.Values.ToArray());
+            return Dispatcher.Register(command);
+        }
+
+        /// <summary>
+        /// Tạo alias chuyển hướng tới một nút lệnh đã đăng ký.
+        /// </summary>
+        public static LiteralCommandNode<CommandSource> RegisterAlias(string aliasName, LiteralCommandNode<CommandSource> target)
+        {
+            if (Dispatcher == null)
+                Initialize();
+
+            return Commands.RegisterAlias(Dispatcher, aliasName, target);
+        }
+
+        public static IEnumerable<CommandNode<CommandSource>> GetRootCommands()
+        {
+            if (Dispatcher == null)
+                Initialize();
+
+            return Dispatcher.Root.Children;
         }
     }
 }

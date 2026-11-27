@@ -1,51 +1,54 @@
-<CanvasWidget xmlns="runtime-namespace:Game">
+<CanvasWidget xmlns="runtime-namespace:Game" Size="Infinity, Infinity" ClampToBounds="true">
+    <!-- Nền đen trong suốt phủ toàn màn hình giống Minecraft Bedrock -->
+    <RectangleWidget FillColor="0, 0, 0, 145" OutlineColor="0, 0, 0, 0" />
 
-    <CanvasWidget Size="600, 420" ClampToBounds="true" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <BevelledRectangleWidget Style="{Styles/DialogArea}" />
+    <StackPanelWidget Direction="Vertical" Size="Infinity, Infinity">
+        <!-- Thanh tiêu đề trên cùng kiểu Minecraft -->
+        <CanvasWidget Size="Infinity, 48">
+            <RectangleWidget FillColor="198, 198, 198, 240" OutlineColor="85, 85, 85, 255" OutlineThickness="2" />
 
-        <StackPanelWidget Direction="Vertical" HorizontalAlignment="Center" Margin="10, 0" IsVisible="true">
+            <BevelledButtonWidget Name="CancelButton" Text="&lt; Back" Size="110, 40" Margin="8, 0" FontScale="0.85" HorizontalAlignment="Near" VerticalAlignment="Center" />
 
-            <StackPanelWidget Direction="Vertical">
+            <LabelWidget Text="Chat and Commands" Color="64, 64, 64, 255" FontScale="1.0" HorizontalAlignment="Center" VerticalAlignment="Center" />
 
-                <StackPanelWidget Direction="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <LabelWidget Text="Console" HorizontalAlignment="Center" Margin="0, 15" />
-                </StackPanelWidget>
+            <StackPanelWidget Direction="Horizontal" HorizontalAlignment="Far" VerticalAlignment="Center" Margin="8, 0">
+                <BevelledButtonWidget Name="ClearButton" Text="Clear" Size="76, 40" FontScale="0.8" Margin="0, 0, 6, 0" />
+                <BevelledButtonWidget Name="CopyButton" Text="Copy" Size="76, 40" FontScale="0.8" />
+            </StackPanelWidget>
+        </CanvasWidget>
 
-                <CanvasWidget Size="Infinity, Infinity">
-                    <StackPanelWidget Direction="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <!-- Vùng hiển thị log và danh sách lệnh chiếm toàn bộ phần giữa -->
+        <CanvasWidget Size="Infinity, Infinity">
+            <ScrollPanelWidget Name="LogScrollPanel" Direction="Vertical" Margin="12, 8" ClampToBounds="true">
+                <StackPanelWidget Name="LogStackPanel" Direction="Vertical" HorizontalAlignment="Near" />
+            </ScrollPanelWidget>
+        </CanvasWidget>
 
-                        <CanvasWidget Size="560, Infinity" VerticalAlignment="Center">
-                        	<BevelledRectangleWidget Style="{Styles/TextBoxArea}" />
-                            <ScrollPanelWidget Name="LogScrollPanel" Direction="Vertical" Margin="5, 5" ClampToBounds="true">
-                            	<StackPanelWidget Name="LogStackPanel" Direction="Vertical" HorizontalAlignment="Near" />
-                            </ScrollPanelWidget>
-                        </CanvasWidget>
-                       
-                    </StackPanelWidget>
+        <!-- Thanh gợi ý Autocomplete (ẩn tự động khi không có gợi ý) -->
+        <CanvasWidget Name="SuggestionBar" Size="Infinity, 40" IsVisible="false">
+            <RectangleWidget FillColor="0, 0, 0, 195" OutlineColor="70, 70, 70, 180" OutlineThickness="1" />
+            <ScrollPanelWidget Direction="Horizontal" Margin="6, 2" ClampToBounds="true">
+                <StackPanelWidget Name="SuggestionStackPanel" Direction="Horizontal" VerticalAlignment="Center" />
+            </ScrollPanelWidget>
+        </CanvasWidget>
+
+        <!-- Thanh nhập lệnh dưới cùng kiểu Minecraft Bedrock -->
+        <CanvasWidget Size="Infinity, 58">
+            <RectangleWidget FillColor="35, 35, 35, 225" OutlineColor="0, 0, 0, 220" OutlineThickness="1" />
+            <StackPanelWidget Direction="Horizontal" Size="Infinity, Infinity" Margin="4, 0">
+                <BevelledButtonWidget Name="HistoryPrevButton" Text="^" Size="58, 58" FontScale="1.0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <BevelledButtonWidget Name="HistoryNextButton" Text="v" Size="58, 58" FontScale="0.7" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <BevelledButtonWidget Name="QCButton" Text="/" Size="58, 58" FontScale="1.15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+                <CanvasWidget Size="Infinity, 46" Margin="6, 0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <RectangleWidget FillColor="96, 96, 96, 230" OutlineColor="220, 220, 220, 230" OutlineThickness="2" />
+                    <TextBoxWidget Name="InputTextBox" Size="Infinity, Infinity" VerticalAlignment="Center" Margin="8, 0" Color="255, 255, 255, 255" />
                 </CanvasWidget>
 
-            </StackPanelWidget>
-
-            <StackPanelWidget Direction="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10, 15">
-            	
-                <BevelledButtonWidget Size="60, 60" FontScale="1.25" HorizontalAlignment="Center" Name="QCButton" Text="/" />
-                
-                <CanvasWidget Size="Infinity, 50" HorizontalAlignment="Center" VerticalAlignment="Center">
-                	<BevelledRectangleWidget Style="{Styles/TextBoxArea}" />
-                	<TextBoxWidget Size="Infinity, Infinity" Name="InputTextBox" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="5, 0" />
-                </CanvasWidget>
-                
-                <BevelledButtonWidget Size="60, 60" HorizontalAlignment="Center" Name="SendButton">
-                	<RectangleWidget Size="24, 24" OutlineColor="0, 0, 0, 0" FillColor="255, 255, 255" Subtexture="{Textures/Gui/To}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <BevelledButtonWidget Name="SendButton" Size="68, 58" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <RectangleWidget Size="24, 24" OutlineColor="0, 0, 0, 0" FillColor="255, 255, 255" Subtexture="{Textures/Gui/To}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </BevelledButtonWidget>
-                
-                <BevelledButtonWidget Size="60, 60" HorizontalAlignment="Center" Name="CancelButton">
-                	<RectangleWidget Size="40, 40" OutlineColor="0, 0, 0, 0" FillColor="255, 255, 255" Subtexture="{Textures/Gui/Unavailable}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </BevelledButtonWidget>
-                
             </StackPanelWidget>
-
-        </StackPanelWidget>
-
-    </CanvasWidget>
+        </CanvasWidget>
+    </StackPanelWidget>
 </CanvasWidget>

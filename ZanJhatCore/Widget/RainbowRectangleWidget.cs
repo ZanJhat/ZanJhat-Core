@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using Game;
 
@@ -62,7 +62,7 @@ namespace ZanJhat.Core
 
         public Color OutlineColor { get; set; }
 
-        // == Rainbow ==
+        // == Cầu vồng ==
 
         public bool OutlineRainbowColor { get; set; }
 

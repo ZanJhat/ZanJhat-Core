@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using Engine.Media;
 using Engine.Serialization;
@@ -24,7 +24,7 @@ namespace ZanJhat.Core
         public SubsystemTime m_subsystemTime;
         public SubsystemAudio m_subsystemAudio;
 
-        // Hook Event
+        // Đăng ký sự kiện (Hook)
         public static event Action<ItemBreakContext> OnItemBreak;
 
         public override void __ModInitialize()
@@ -144,17 +144,17 @@ namespace ZanJhat.Core
         {
             actions.Add(() =>
             {
-                // 1. Core systems
+                // 1. Hệ thống lõi
                 CoreManager.Initialize();
 
-                // 2. Settings
+                // 2. Cài đặt
                 CoreSettingsManager.Initialize();
 
-                // 3. Gameplay systems
+                // 3. Hệ thống gameplay
                 EffectManager.Initialize();
                 CommandManager.Initialize();
 
-                // 4. UI
+                // 4. Giao diện người dùng (UI)
             });
         }
     }
