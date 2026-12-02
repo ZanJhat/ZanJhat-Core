@@ -157,6 +157,12 @@ namespace ZanJhat.Core
                 m_commandTextBox.SwitchTextBoxWhenTabbed = false;
                 m_commandTextBox.Text = m_draftData.Command ?? string.Empty;
                 m_commandTextBox.TextChanged += _ => RefreshAutocompleteSuggestions();
+                m_commandTextBox.FocusLost += tb =>
+                {
+                    // Trên Android, Keyboard.ShowKeyboard gán Text rồi set HasFocus = false nhưng giữ Caret cũ (thường = 0)
+                    tb.Caret = tb.Text?.Length ?? 0;
+                    RefreshAutocompleteSuggestions();
+                };
                 m_commandTextBox.Enter += _ => SaveAndDismiss();
             }
 
@@ -263,7 +269,7 @@ namespace ZanJhat.Core
                 }
             }
 
-            if (m_commandTextBox != null && m_commandTextBox.HasFocus)
+            if (m_commandTextBox != null)
             {
                 RefreshAutocompleteSuggestions();
             }
@@ -485,7 +491,9 @@ namespace ZanJhat.Core
                 return;
 
             string currentText = m_commandTextBox.Text ?? string.Empty;
-            int caret = Math.Clamp(m_commandTextBox.Caret, 0, currentText.Length);
+            int caret = m_commandTextBox.HasFocus
+                ? Math.Clamp(m_commandTextBox.Caret, 0, currentText.Length)
+                : currentText.Length;
             string cacheKey = $"{caret}:{currentText}";
             if (cacheKey == m_lastAutocompleteQuery)
                 return;

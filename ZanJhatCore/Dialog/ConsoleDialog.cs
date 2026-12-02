@@ -67,6 +67,12 @@ namespace ZanJhat.Core
                 m_inputTextBox.MaximumLength = 1024;
                 m_inputTextBox.Enter += _ => SubmitCurrentInput();
                 m_inputTextBox.TextChanged += _ => RefreshAutocompleteSuggestions();
+                m_inputTextBox.FocusLost += tb =>
+                {
+                    // Trên Android, Keyboard.ShowKeyboard gán Text rồi set HasFocus = false nhưng giữ Caret cũ (thường = 0)
+                    tb.Caret = tb.Text?.Length ?? 0;
+                    RefreshAutocompleteSuggestions();
+                };
             }
 
             if (m_componentConsole?.m_subsystemConsole != null)
@@ -145,8 +151,8 @@ namespace ZanJhat.Core
                 }
             }
 
-            // Cập nhật lại gợi ý khi người dùng di chuyển con trỏ giữa dòng lệnh
-            if (m_inputTextBox != null && m_inputTextBox.HasFocus)
+            // Luôn đồng bộ gợi ý (kể cả ngay sau khi nhấn Done trên bàn phím ảo Android làm mất Focus)
+            if (m_inputTextBox != null)
             {
                 RefreshAutocompleteSuggestions();
             }
@@ -273,7 +279,9 @@ namespace ZanJhat.Core
                 return;
 
             string currentText = m_inputTextBox.Text ?? string.Empty;
-            int caret = Math.Clamp(m_inputTextBox.Caret, 0, currentText.Length);
+            int caret = m_inputTextBox.HasFocus
+                ? Math.Clamp(m_inputTextBox.Caret, 0, currentText.Length)
+                : currentText.Length;
             string cacheKey = $"{caret}:{currentText}";
             if (cacheKey == m_lastAutocompleteQuery)
                 return;
