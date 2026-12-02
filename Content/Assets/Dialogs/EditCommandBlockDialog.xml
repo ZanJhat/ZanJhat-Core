@@ -1,0 +1,159 @@
+<CanvasWidget xmlns="runtime-namespace:Game" Size="760, 430" HorizontalAlignment="Center" VerticalAlignment="Center" ClampToBounds="true">
+    <!-- Khung cửa sổ kiểu Minecraft Bedrock (viền xám sáng + viền ngoài đậm) -->
+    <RectangleWidget FillColor="198, 198, 198, 250" OutlineColor="60, 60, 60, 255" OutlineThickness="3" />
+
+    <StackPanelWidget Direction="Vertical" Margin="8, 6">
+        <!-- Thanh tiêu đề trên cùng: Command Block + nút X (Lưu & Đóng) -->
+        <CanvasWidget Size="Infinity, 38">
+            <LabelWidget Name="TitleLabel" Text="Command Block" Color="64, 64, 64, 255" FontScale="0.95" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <BevelledButtonWidget Name="CloseButton" Text="X" Size="34, 34" FontScale="0.8" HorizontalAlignment="Far" VerticalAlignment="Center" />
+        </CanvasWidget>
+
+        <!-- Khung nội dung chính màu đen chia 2 cột giống Bedrock -->
+        <CanvasWidget Size="Infinity, Infinity" Margin="0, 4, 0, 2">
+            <RectangleWidget FillColor="12, 12, 12, 245" OutlineColor="85, 85, 85, 255" OutlineThickness="2" />
+
+            <StackPanelWidget Direction="Horizontal" Margin="6, 6">
+                <!-- Cột trái: Cấu hình Command Block (cuộn dọc) -->
+                <CanvasWidget Name="LeftColumn" Size="262, Infinity">
+                    <ScrollPanelWidget Direction="Vertical" ClampToBounds="true" Margin="4, 2, 8, 2">
+                        <StackPanelWidget Direction="Vertical" HorizontalAlignment="Stretch">
+                            <!-- Hover Note -->
+                            <CanvasWidget Size="Infinity, 44" Margin="0, 2, 0, 10">
+                                <RectangleWidget FillColor="96, 96, 96, 255" OutlineColor="45, 45, 45, 255" OutlineThickness="2" />
+                                <LabelWidget Name="HoverNotePlaceholder" Text="Hover Note" Color="190, 190, 190, 220" FontScale="0.82" VerticalAlignment="Center" Margin="10, 0" IsHitTestVisible="false" />
+                                <TextBoxWidget Name="HoverNoteTextBox" Size="Infinity, Infinity" VerticalAlignment="Center" Margin="10, 0" Color="255, 255, 255, 255" FontScale="0.82" />
+                            </CanvasWidget>
+
+                            <!-- Block Type -->
+                            <LabelWidget Text="Block Type:" Color="240, 240, 240, 255" FontScale="0.82" Margin="2, 0, 0, 4" />
+                            <BevelledButtonWidget Name="BlockTypeButton" Size="Infinity, 48" Margin="0, 0, 0, 10">
+                                <CanvasWidget Size="Infinity, Infinity" Margin="8, 0" IsHitTestVisible="false">
+                                    <StackPanelWidget Direction="Horizontal" HorizontalAlignment="Near" VerticalAlignment="Center">
+                                        <BlockIconWidget Name="BlockTypeIcon" Size="32, 32" VerticalAlignment="Center" Margin="0, 0, 8, 0" />
+                                        <LabelWidget Name="BlockTypeLabel" Text="Impulse" Color="224, 132, 74, 255" FontScale="0.85" VerticalAlignment="Center" />
+                                    </StackPanelWidget>
+                                    <LabelWidget Text="&gt;" Color="64, 64, 64, 255" FontScale="0.85" HorizontalAlignment="Far" VerticalAlignment="Center" />
+                                </CanvasWidget>
+                            </BevelledButtonWidget>
+
+                            <!-- Condition -->
+                            <LabelWidget Text="Condition:" Color="240, 240, 240, 255" FontScale="0.82" Margin="2, 0, 0, 4" />
+                            <BevelledButtonWidget Name="ConditionButton" Size="Infinity, 46" Margin="0, 0, 0, 10">
+                                <CanvasWidget Size="Infinity, Infinity" Margin="10, 0" IsHitTestVisible="false">
+                                    <LabelWidget Name="ConditionLabel" Text="Unconditional" Color="55, 55, 55, 255" FontScale="0.82" HorizontalAlignment="Near" VerticalAlignment="Center" />
+                                    <LabelWidget Text="v" Color="64, 64, 64, 255" FontScale="0.72" HorizontalAlignment="Far" VerticalAlignment="Center" />
+                                </CanvasWidget>
+                            </BevelledButtonWidget>
+
+                            <!-- Electric -->
+                            <LabelWidget Text="Electric:" Color="240, 240, 240, 255" FontScale="0.82" Margin="2, 0, 0, 4" />
+                            <BevelledButtonWidget Name="ElectricButton" Size="Infinity, 46" Margin="0, 0, 0, 12">
+                                <CanvasWidget Size="Infinity, Infinity" Margin="10, 0" IsHitTestVisible="false">
+                                    <LabelWidget Name="ElectricLabel" Text="Needs Electric" Color="55, 55, 55, 255" FontScale="0.82" HorizontalAlignment="Near" VerticalAlignment="Center" />
+                                    <LabelWidget Text="v" Color="64, 64, 64, 255" FontScale="0.72" HorizontalAlignment="Far" VerticalAlignment="Center" />
+                                </CanvasWidget>
+                            </BevelledButtonWidget>
+
+                            <!-- Execute on First Tick (Switch kiểu Bedrock) -->
+                            <LabelWidget Text="Execute on First Tick" Color="240, 240, 240, 255" FontScale="0.8" Margin="2, 0, 0, 6" />
+                            <CanvasWidget Size="56, 30" HorizontalAlignment="Near" Margin="2, 0, 0, 12">
+                                <RectangleWidget Name="FirstTickTrack" FillColor="70, 70, 70, 255" OutlineColor="40, 40, 40, 255" OutlineThickness="2" />
+                                <LabelWidget Text="|" Color="210, 210, 210, 220" FontScale="0.65" HorizontalAlignment="Near" VerticalAlignment="Center" Margin="10, 0, 0, 0" IsHitTestVisible="false" />
+                                <LabelWidget Text="O" Color="170, 170, 170, 200" FontScale="0.6" HorizontalAlignment="Far" VerticalAlignment="Center" Margin="0, 0, 8, 0" IsHitTestVisible="false" />
+                                <RectangleWidget Name="FirstTickKnob" Size="26, 30" FillColor="215, 215, 215, 255" OutlineColor="60, 60, 60, 255" OutlineThickness="2" HorizontalAlignment="Near" VerticalAlignment="Center" IsHitTestVisible="false" />
+                                <ClickableWidget Name="FirstTickToggle" />
+                            </CanvasWidget>
+
+                            <!-- Delay in Ticks -->
+                            <LabelWidget Text="Delay in Ticks:" Color="240, 240, 240, 255" FontScale="0.82" Margin="2, 0, 0, 4" />
+                            <CanvasWidget Size="Infinity, 44" Margin="0, 0, 0, 12">
+                                <RectangleWidget FillColor="96, 96, 96, 255" OutlineColor="45, 45, 45, 255" OutlineThickness="2" />
+                                <TextBoxWidget Name="DelayTextBox" Text="0" Size="Infinity, Infinity" VerticalAlignment="Center" Margin="10, 0" Color="255, 255, 255, 255" FontScale="0.85" />
+                            </CanvasWidget>
+
+                            <!-- Nút Cancel (hủy thay đổi) -->
+                            <BevelledButtonWidget Name="CancelButton" Text="Cancel" Size="Infinity, 44" FontScale="0.85" Margin="0, 2, 0, 4" />
+                        </StackPanelWidget>
+                    </ScrollPanelWidget>
+                </CanvasWidget>
+
+                <!-- Đường phân cách dọc giữa 2 cột -->
+                <RectangleWidget Name="ColumnDivider" Size="4, Infinity" FillColor="150, 150, 150, 255" OutlineColor="0, 0, 0, 0" Margin="2, 0, 6, 0" />
+
+                <!-- Cột phải: Command Input, Autocomplete, Selector Legend, Previous Output & Summary -->
+                <CanvasWidget Size="Infinity, Infinity">
+                    <ScrollPanelWidget Direction="Vertical" ClampToBounds="true" Margin="4, 2, 4, 2">
+                        <StackPanelWidget Direction="Vertical" HorizontalAlignment="Stretch">
+                            <!-- Command Input -->
+                            <LabelWidget Text="Command Input" Color="240, 240, 240, 255" FontScale="0.85" Margin="2, 2, 0, 4" />
+                            <CanvasWidget Size="Infinity, 46" Margin="0, 0, 0, 6">
+                                <StackPanelWidget Direction="Horizontal">
+                                    <CanvasWidget Size="Infinity, 46" Margin="0, 0, 6, 0">
+                                        <RectangleWidget FillColor="96, 96, 96, 255" OutlineColor="45, 45, 45, 255" OutlineThickness="2" />
+                                        <TextBoxWidget Name="CommandTextBox" Size="Infinity, Infinity" VerticalAlignment="Center" Margin="10, 0" Color="255, 255, 255, 255" FontScale="0.85" />
+                                    </CanvasWidget>
+                                    <BevelledButtonWidget Name="InsertPosButton" Text="Pos" Size="46, 46" FontScale="0.72" Margin="0, 0, 4, 0" />
+                                    <BevelledButtonWidget Name="ExpandButton" Text="+" Size="46, 46" FontScale="1.05" />
+                                </StackPanelWidget>
+                            </CanvasWidget>
+
+                            <!-- Thanh gợi ý Autocomplete Brigadier (tự ẩn khi không có gợi ý) -->
+                            <CanvasWidget Name="SuggestionBar" Size="Infinity, 38" Margin="0, 0, 0, 6" IsVisible="false">
+                                <RectangleWidget FillColor="24, 24, 24, 235" OutlineColor="85, 85, 85, 200" OutlineThickness="1" />
+                                <ScrollPanelWidget Direction="Horizontal" Margin="4, 2" ClampToBounds="true">
+                                    <StackPanelWidget Name="SuggestionStackPanel" Direction="Horizontal" VerticalAlignment="Center" />
+                                </ScrollPanelWidget>
+                            </CanvasWidget>
+
+                            <!-- Bảng chú thích Target Selector giống Minecraft Bedrock -->
+                            <StackPanelWidget Name="SelectorLegendPanel" Direction="Vertical" Margin="4, 2, 0, 12">
+                                <LabelWidget Text="@s = self" Color="235, 235, 235, 255" FontScale="0.8" Margin="0, 1" />
+                                <LabelWidget Text="@p = nearest player" Color="235, 235, 235, 255" FontScale="0.8" Margin="0, 1" />
+                                <LabelWidget Text="@r = random player" Color="235, 235, 235, 255" FontScale="0.8" Margin="0, 1" />
+                                <LabelWidget Text="@a = all players" Color="235, 235, 235, 255" FontScale="0.8" Margin="0, 1" />
+                                <LabelWidget Text="@e = all entities" Color="235, 235, 235, 255" FontScale="0.8" Margin="0, 1" />
+                            </StackPanelWidget>
+
+                            <!-- Công tắc Previous Output -->
+                            <StackPanelWidget Direction="Horizontal" VerticalAlignment="Center" Margin="2, 0, 0, 6">
+                                <CanvasWidget Size="56, 30" VerticalAlignment="Center" Margin="0, 0, 10, 0">
+                                    <RectangleWidget Name="OutputTrack" FillColor="110, 110, 110, 255" OutlineColor="40, 40, 40, 255" OutlineThickness="2" />
+                                    <LabelWidget Text="|" Color="230, 230, 230, 230" FontScale="0.65" HorizontalAlignment="Near" VerticalAlignment="Center" Margin="10, 0, 0, 0" IsHitTestVisible="false" />
+                                    <LabelWidget Text="O" Color="170, 170, 170, 200" FontScale="0.6" HorizontalAlignment="Far" VerticalAlignment="Center" Margin="0, 0, 8, 0" IsHitTestVisible="false" />
+                                    <RectangleWidget Name="OutputKnob" Size="26, 30" FillColor="215, 215, 215, 255" OutlineColor="60, 60, 60, 255" OutlineThickness="2" HorizontalAlignment="Far" VerticalAlignment="Center" IsHitTestVisible="false" />
+                                    <ClickableWidget Name="OutputToggle" />
+                                </CanvasWidget>
+                                <LabelWidget Text="Previous Output" Color="240, 240, 240, 255" FontScale="0.85" VerticalAlignment="Center" />
+                            </StackPanelWidget>
+
+                            <!-- Hộp hiển thị Previous Output -->
+                            <CanvasWidget Size="Infinity, 92" Margin="0, 0, 0, 10">
+                                <RectangleWidget FillColor="96, 96, 96, 255" OutlineColor="45, 45, 45, 255" OutlineThickness="2" />
+                                <ScrollPanelWidget Direction="Vertical" Margin="8, 6" ClampToBounds="true">
+                                    <LabelWidget Name="PreviousOutputLabel" Text="-" Color="235, 235, 235, 255" FontScale="0.78" WordWrap="true" HorizontalAlignment="Near" VerticalAlignment="Near" />
+                                </ScrollPanelWidget>
+                            </CanvasWidget>
+
+                            <!-- Tóm tắt trạng thái hiện tại ở góc dưới phải giống Bedrock -->
+                            <StackPanelWidget Direction="Vertical" Margin="2, 2, 0, 4">
+                                <StackPanelWidget Direction="Horizontal" Margin="0, 1">
+                                    <LabelWidget Text="Block Type: " Color="240, 240, 240, 255" FontScale="0.82" />
+                                    <LabelWidget Name="SummaryBlockTypeLabel" Text="Impulse" Color="224, 132, 74, 255" FontScale="0.82" />
+                                </StackPanelWidget>
+                                <StackPanelWidget Direction="Horizontal" Margin="0, 1">
+                                    <LabelWidget Text="Condition: " Color="240, 240, 240, 255" FontScale="0.82" />
+                                    <LabelWidget Name="SummaryConditionLabel" Text="Unconditional" Color="240, 240, 240, 255" FontScale="0.82" />
+                                </StackPanelWidget>
+                                <StackPanelWidget Direction="Horizontal" Margin="0, 1">
+                                    <LabelWidget Text="Electric: " Color="240, 240, 240, 255" FontScale="0.82" />
+                                    <LabelWidget Name="SummaryElectricLabel" Text="Needs Electric" Color="240, 240, 240, 255" FontScale="0.82" />
+                                </StackPanelWidget>
+                            </StackPanelWidget>
+                        </StackPanelWidget>
+                    </ScrollPanelWidget>
+                </CanvasWidget>
+            </StackPanelWidget>
+        </CanvasWidget>
+    </StackPanelWidget>
+</CanvasWidget>

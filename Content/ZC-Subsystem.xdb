@@ -10,6 +10,11 @@
             <MemberSubsystemTemplate Name="ProjectileTrail" Guid="aaaaaaaa-0000-0000-0003-000000000000" InheritanceParent="fefb9590-4972-4893-b02a-76063611b745">
                 <Parameter Name="Class" Guid="aaaaaaaa-0000-0000-0003-000000000001" Value="ZanJhat.Core.SubsystemProjectileTrail" Type="string" />
             </MemberSubsystemTemplate>
+            <MemberSubsystemTemplate Name="CommandBlockBehavior" Guid="aaaaaaaa-0000-0000-0005-000000000000" InheritanceParent="fefb9590-4972-4893-b02a-76063611b745">
+                <ParameterSet Name="CommandBlocks" Guid="aaaaaaaa-0000-0000-0005-000000000002" />
+                <Parameter Name="Dependencies" Guid="aaaaaaaa-0000-0000-0005-000000000003" Value="MovingBlocks,Console" Type="string" />
+                <Parameter Name="Class" Guid="aaaaaaaa-0000-0000-0005-000000000001" Value="ZanJhat.Core.SubsystemCommandBlockBehavior" Type="string" />
+            </MemberSubsystemTemplate>
             <!--
             <MemberSubsystemTemplate Name="CinematicCamera" Guid="aaaaaaaa-0000-0000-0004-000000000000" InheritanceParent="fefb9590-4972-4893-b02a-76063611b745">
                 <Parameter Name="Class" Guid="aaaaaaaa-0000-0000-0004-000000000001" Value="ZanJhat.Core.SubsystemCinematicCamera" Type="string" />
