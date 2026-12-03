@@ -206,9 +206,9 @@ namespace ZanJhat.Core
 
             EnsureTargets(savedViewport.Width, savedViewport.Height);
 
-            // Tự động cân bằng độ dày viền theo độ phân giải (720p = 1px, 1080p–1440p Android sắc nét rõ ràng)
-            float resScale = MathUtils.Clamp(savedViewport.Height / 720f, 1f, 2.5f) * MathUtils.Clamp(ThicknessScale, 0.5f, 4f);
-            Vector2 texelSize = new(resScale / savedViewport.Width, resScale / savedViewport.Height);
+            // Giữ đúng bước 1px gốc (chỉ thay đổi khi người dùng/mod chủ động chỉnh ThicknessScale)
+            float stepPx = MathUtils.Clamp(ThicknessScale, 0.5f, 3f);
+            Vector2 texelSize = new(stepPx / savedViewport.Width, stepPx / savedViewport.Height);
             Viewport rtViewport = new(0, 0, savedViewport.Width, savedViewport.Height, 0f, 1f);
 
             try
