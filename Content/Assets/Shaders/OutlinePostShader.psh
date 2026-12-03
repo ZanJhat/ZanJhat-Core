@@ -1,0 +1,79 @@
+#ifdef GLSL
+
+#ifdef GL_ES
+precision highp float;
+#endif
+
+// <Sampler Name='u_sampler' Texture='u_texture' />
+
+// Hậu kỳ tách viền & tạo quầng sáng (GLES 2.0):
+// u_mode = 0: Sobel 4 hướng chuẩn hóa màu theo alpha (tránh tối xám ở rìa ngoài)
+// u_mode = 1: Box Blur 2 chiều bán kính 2px có trọng số alpha (giữ màu sắc tinh khiết)
+// u_mode = 2: Blit phủ kết quả lên màn hình chính
+uniform sampler2D u_texture;
+uniform vec2 u_texelSize;
+uniform vec2 u_blurDir;
+uniform float u_mode;
+uniform float u_alpha;
+
+varying vec2 v_texcoord;
+
+void main()
+{
+    if (u_mode < 0.5)
+    {
+        // Pass Sobel 4 hướng + chuẩn hóa màu theo tổng alpha đóng góp
+        vec4 center = texture2D(u_texture, v_texcoord);
+        vec4 left   = texture2D(u_texture, v_texcoord - vec2(u_texelSize.x, 0.0));
+        vec4 right  = texture2D(u_texture, v_texcoord + vec2(u_texelSize.x, 0.0));
+        vec4 up     = texture2D(u_texture, v_texcoord - vec2(0.0, u_texelSize.y));
+        vec4 down   = texture2D(u_texture, v_texcoord + vec2(0.0, u_texelSize.y));
+
+        float edge = abs(center.a - left.a)
+                   + abs(center.a - right.a)
+                   + abs(center.a - up.a)
+                   + abs(center.a - down.a);
+        float total = clamp(edge, 0.0, 1.0);
+
+        float weightSum = center.a + left.a + right.a + up.a + down.a;
+        vec3 colorSum = center.rgb * center.a
+                      + left.rgb   * left.a
+                      + right.rgb  * right.a
+                      + up.rgb     * up.a
+                      + down.rgb   * down.a;
+        vec3 outColor = weightSum > 0.001 ? (colorSum / weightSum) : vec3(0.0);
+
+        gl_FragColor = vec4(outColor, total);
+    }
+    else if (u_mode < 1.5)
+    {
+        // Pass Box Blur 2 chiều có trọng số alpha: giữ màu rực sáng, viền mềm mịn
+        vec2 stepUv = u_texelSize * u_blurDir;
+        vec4 s0 = texture2D(u_texture, v_texcoord + stepUv * (-1.5));
+        vec4 s1 = texture2D(u_texture, v_texcoord + stepUv * (0.5));
+        vec4 s2 = texture2D(u_texture, v_texcoord + stepUv * (2.0));
+
+        float a0 = s0.a;
+        float a1 = s1.a;
+        float a2 = s2.a * 0.5;
+        float alphaSum = a0 + a1 + a2;
+
+        vec3 rgbSum = s0.rgb * a0 + s1.rgb * a1 + s2.rgb * a2;
+        vec3 outRgb = alphaSum > 0.001 ? (rgbSum / alphaSum) : vec3(0.0);
+        float outAlpha = clamp(alphaSum * 0.65, 0.0, 1.0);
+
+        gl_FragColor = vec4(outRgb, outAlpha);
+    }
+    else
+    {
+        // Pass Blit phủ lên màn hình chính
+        vec4 col = texture2D(u_texture, v_texcoord);
+        if (col.a <= 0.004)
+        {
+            discard;
+        }
+        gl_FragColor = vec4(col.rgb, col.a * u_alpha);
+    }
+}
+
+#endif

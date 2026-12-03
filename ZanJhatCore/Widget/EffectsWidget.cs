@@ -1,6 +1,6 @@
-﻿using Engine;
+using System.Collections.Generic;
 using System.Xml.Linq;
-using System;
+using Engine;
 using Game;
 
 namespace ZanJhat.Core
@@ -8,10 +8,10 @@ namespace ZanJhat.Core
     public class EffectsWidget : CanvasWidget
     {
         public ComponentEffect m_componentEffect;
-
         public StackPanelWidget m_effectsPanel;
 
-        public int m_lastEffectCount;
+        private int m_lastGuiVersion = -1;
+        private readonly List<(Effect Effect, LabelWidget NameLabel, LabelWidget TimeLabel)> m_rows = new();
 
         public EffectsWidget(ComponentEffect componentEffect)
         {
@@ -22,7 +22,7 @@ namespace ZanJhat.Core
             m_effectsPanel = Children.Find<StackPanelWidget>("EffectsPanel");
 
             UpdateEffectsPanel();
-            m_lastEffectCount = m_componentEffect.Effects.Count;
+            m_lastGuiVersion = m_componentEffect?.GuiVersion ?? 0;
         }
 
         public void UpdateEffectsPanel()
@@ -31,10 +31,14 @@ namespace ZanJhat.Core
                 return;
 
             m_effectsPanel.Children.Clear();
+            m_rows.Clear();
 
             for (int i = m_componentEffect.Effects.Count - 1; i >= 0; i--)
             {
                 Effect effect = m_componentEffect.Effects[i];
+                if (!effect.ShowIcon)
+                    continue;
+
                 CanvasWidget effectWidget = new CanvasWidget
                 {
                     Size = new Vector2(float.PositiveInfinity, 96f),
@@ -46,7 +50,7 @@ namespace ZanJhat.Core
                 {
                     OutlineThickness = 2f,
                     FillColor = new Color(33, 33, 33),
-                    OutlineColor = new Color(85, 85, 85)
+                    OutlineColor = effect.AccentColor
                 };
                 effectWidget.Children.Add(background);
 
@@ -87,45 +91,42 @@ namespace ZanJhat.Core
                 };
                 row.Children.Add(col);
 
-                LabelWidget name = new LabelWidget
+                LabelWidget nameLabel = new LabelWidget
                 {
                     Color = Color.White,
                     FontScale = 1f,
                     HorizontalAlignment = WidgetAlignment.Near,
                     VerticalAlignment = WidgetAlignment.Center,
-                    Text = effect.Name +
-                        (effect is StackEffect stackEffect ? $" x{stackEffect.CurrentStack}" :
-                        effect is LevelEffect levelEffect ? $" Lv {levelEffect.CurrentLevel}" : "")
+                    Text = FormatEffectTitle(effect)
                 };
-                col.Children.Add(name);
+                col.Children.Add(nameLabel);
 
-                double timeRemaining = effect.EndTime - m_componentEffect.m_subsystemGameInfo.TotalElapsedGameTime;
-                string formatted = TimeUtils.FormatTime((float)timeRemaining, TimeUtils.TimeFormat.Short);
-
-                LabelWidget time = new LabelWidget
+                LabelWidget timeLabel = new LabelWidget
                 {
-                    Color = Color.White,
+                    Color = Color.LightGray,
                     FontScale = 0.75f,
                     HorizontalAlignment = WidgetAlignment.Near,
                     VerticalAlignment = WidgetAlignment.Center,
-                    Text = formatted
+                    Text = FormatRemainingTime(effect)
                 };
-                col.Children.Add(time);
+                col.Children.Add(timeLabel);
+
+                m_rows.Add((effect, nameLabel, timeLabel));
             }
         }
 
         public override void Update()
         {
-            if (!m_componentEffect.IsAddedToProject)
+            if (m_componentEffect == null || !m_componentEffect.IsAddedToProject)
             {
-                ParentWidget.Children.Remove(this);
+                ParentWidget?.Children.Remove(this);
                 return;
             }
 
-            if (m_lastEffectCount != m_componentEffect.Effects.Count)
+            if (m_lastGuiVersion != m_componentEffect.GuiVersion)
             {
                 UpdateEffectsPanel();
-                m_lastEffectCount = m_componentEffect.Effects.Count;
+                m_lastGuiVersion = m_componentEffect.GuiVersion;
             }
 
             UpdateLabels();
@@ -133,27 +134,30 @@ namespace ZanJhat.Core
 
         public void UpdateLabels()
         {
-            double currentTime = m_componentEffect.m_subsystemGameInfo.TotalElapsedGameTime;
-
-            for (int i = 0; i < m_effectsPanel.Children.Count; i++)
+            for (int i = 0; i < m_rows.Count; i++)
             {
-                CanvasWidget effectWidget = m_effectsPanel.Children[i] as CanvasWidget;
-                StackPanelWidget row = effectWidget.Children[1] as StackPanelWidget;
-                StackPanelWidget col = row.Children[1] as StackPanelWidget;
-
-                LabelWidget name = col.Children[0] as LabelWidget;
-                LabelWidget time = col.Children[1] as LabelWidget;
-
-                Effect effect = m_componentEffect.Effects[m_componentEffect.Effects.Count - 1 - i];
-
-                name.Text = effect.Name +
-                    (effect is StackEffect stack ? $" x{stack.CurrentStack}" :
-                     effect is LevelEffect level ? $" Lv {level.CurrentLevel}" : "");
-
-                double timeRemaining = effect.EndTime - currentTime;
-
-                time.Text = TimeUtils.FormatTime((float)timeRemaining, TimeUtils.TimeFormat.Short);
+                var (effect, nameLabel, timeLabel) = m_rows[i];
+                nameLabel.Text = FormatEffectTitle(effect);
+                timeLabel.Text = FormatRemainingTime(effect);
             }
+        }
+
+        private static string FormatEffectTitle(Effect effect)
+        {
+            if (effect is StackEffect stack)
+                return $"{effect.Name} x{stack.CurrentStack}";
+            if (effect is LevelEffect level)
+                return $"{effect.Name} Lv {level.CurrentLevel}";
+            return effect.Name;
+        }
+
+        private static string FormatRemainingTime(Effect effect)
+        {
+            if (effect.IsInfinite)
+                return "∞";
+
+            double remaining = effect.RemainingTime;
+            return TimeUtils.FormatTime((float)MathUtils.Max(0.0, remaining), TimeUtils.TimeFormat.Short);
         }
     }
 }

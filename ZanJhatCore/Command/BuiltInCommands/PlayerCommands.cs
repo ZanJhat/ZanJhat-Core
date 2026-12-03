@@ -187,7 +187,7 @@ namespace ZanJhat.Core
         private static void RegisterEffect(CommandDispatcher<CommandSource> dispatcher)
         {
             dispatcher.Register(
-                Commands.Literal("effect", "Quản lý hiệu ứng trạng thái ZanJhat Core cho người chơi.")
+                Commands.Literal("effect", "Quản lý hiệu ứng trạng thái ZanJhat Core cho người chơi và sinh vật.")
                     .Requires(s => s.HasPermission(2))
                     .Then(Commands.Literal("give")
                         .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
@@ -201,48 +201,83 @@ namespace ZanJhat.Core
                                     }
                                     return builder.BuildFuture();
                                 })
-                                .Executes(ctx => DoEffectAdd(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), StringArgumentType.GetString(ctx, "effect"), 15.0))
+                                .Executes(ctx => DoEffectAdd(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), StringArgumentType.GetString(ctx, "effect"), 15.0, 1))
+                                .Then(Commands.Literal("infinite")
+                                    .Executes(ctx => DoEffectAdd(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), StringArgumentType.GetString(ctx, "effect"), Effect.InfiniteDuration, 1))
+                                    .Then(Commands.Argument("level", IntegerArgumentType.Integer(1, 255))
+                                        .Executes(ctx => DoEffectAdd(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), StringArgumentType.GetString(ctx, "effect"), Effect.InfiniteDuration, IntegerArgumentType.GetInteger(ctx, "level")))))
                                 .Then(Commands.Argument("duration", DoubleArgumentType.DoubleArg(0.5, 86400.0))
-                                    .Executes(ctx => DoEffectAdd(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), StringArgumentType.GetString(ctx, "effect"), DoubleArgumentType.GetDouble(ctx, "duration")))))))
+                                    .Executes(ctx => DoEffectAdd(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), StringArgumentType.GetString(ctx, "effect"), DoubleArgumentType.GetDouble(ctx, "duration"), 1))
+                                    .Then(Commands.Argument("level", IntegerArgumentType.Integer(1, 255))
+                                        .Executes(ctx => DoEffectAdd(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), StringArgumentType.GetString(ctx, "effect"), DoubleArgumentType.GetDouble(ctx, "duration"), IntegerArgumentType.GetInteger(ctx, "level"))))))))
                     .Then(Commands.Literal("clear")
-                        .Executes(ctx => DoEffectClear(ctx.Source, EntitySelector.Self))
+                        .Executes(ctx => DoEffectClear(ctx.Source, EntitySelector.Self, null))
                         .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
-                            .Executes(ctx => DoEffectClear(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets")))))
+                            .Executes(ctx => DoEffectClear(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), null))
+                            .Then(Commands.Argument("effect", StringArgumentType.String())
+                                .Suggests((ctx, builder) =>
+                                {
+                                    foreach (string effName in EffectManager.GetRegisteredEffectNames())
+                                    {
+                                        if (effName.StartsWith(builder.Remaining, StringComparison.OrdinalIgnoreCase))
+                                            builder.Suggest(StringArgumentType.EscapeIfRequired(effName), "Hiệu ứng");
+                                    }
+                                    return builder.BuildFuture();
+                                })
+                                .Executes(ctx => DoEffectClear(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), StringArgumentType.GetString(ctx, "effect"))))))
                     .Then(Commands.Literal("list")
                         .Executes(ctx => DoEffectList(ctx.Source))));
         }
 
-        private static int DoEffectAdd(CommandSource source, EntitySelector selector, string effectName, double duration)
+        private static int DoEffectAdd(CommandSource source, EntitySelector selector, string effectName, double duration, int level)
         {
-            var players = selector.ResolvePlayers(source);
-            if (players.Count == 0) throw new CommandException($"No target player found for '{selector}'.");
+            var entities = selector.ResolveEntities(source);
+            if (entities.Count == 0) throw new CommandException($"No target entity found for '{selector}'.");
 
-            foreach (ComponentPlayer player in players)
+            if (!EffectManager.IsRegistered(effectName))
+                throw new CommandException($"Effect '{effectName}' is not registered.");
+
+            int applied = 0;
+            string durLabel = duration < 0.0 ? "infinite" : $"{duration:0.#}s";
+            foreach (Entity entity in entities)
             {
-                ComponentEffect comp = player.Entity?.FindComponent<ComponentEffect>();
-                if (comp == null) throw new CommandException($"Player '{player.PlayerData?.Name}' has no ComponentEffect.");
-                Effect effect = EffectManager.CreateEffect(effectName, comp, duration);
-                if (effect == null) throw new CommandException($"Effect '{effectName}' is not registered.");
-                comp.AddEffect(effect);
-                source.Console?.WriteSuccess($"Applied '{effect.Name}' ({duration:0.#}s) to {player.PlayerData?.Name ?? "Player"}.");
+                ComponentEffect comp = entity?.FindComponent<ComponentEffect>();
+                if (comp == null) continue;
+                if (comp.AddEffect(effectName, duration, level, source.Entity))
+                {
+                    applied++;
+                    string targetName = entity.FindComponent<ComponentPlayer>()?.PlayerData?.Name
+                        ?? entity.FindComponent<ComponentCreature>()?.DisplayName
+                        ?? entity.ValuesDictionary?.DatabaseObject?.Name
+                        ?? "Entity";
+                    source.Console?.WriteSuccess($"Applied '{effectName}' ({durLabel}) to {targetName}.");
+                }
             }
-            return players.Count;
+            if (applied == 0) throw new CommandException($"No target entity with ComponentEffect matched '{selector}'.");
+            return applied;
         }
 
-        private static int DoEffectClear(CommandSource source, EntitySelector selector)
+        private static int DoEffectClear(CommandSource source, EntitySelector selector, string effectName)
         {
-            var players = selector.ResolvePlayers(source);
-            if (players.Count == 0) throw new CommandException($"No target player found for '{selector}'.");
+            var entities = selector.ResolveEntities(source);
+            if (entities.Count == 0) throw new CommandException($"No target entity found for '{selector}'.");
 
             int total = 0;
-            foreach (ComponentPlayer player in players)
+            foreach (Entity entity in entities)
             {
-                ComponentEffect comp = player.Entity?.FindComponent<ComponentEffect>();
+                ComponentEffect comp = entity?.FindComponent<ComponentEffect>();
                 if (comp == null) continue;
-                Effect[] current = comp.Effects.ToArray();
-                foreach (Effect eff in current) comp.RemoveEffect(eff);
-                total += current.Length;
-                source.Console?.WriteSuccess($"Cleared {current.Length} effect(s) from {player.PlayerData?.Name ?? "Player"}.");
+
+                int cleared = string.IsNullOrWhiteSpace(effectName)
+                    ? comp.ClearEffects()
+                    : (comp.RemoveEffect(effectName) ? 1 : 0);
+
+                total += cleared;
+                string targetName = entity.FindComponent<ComponentPlayer>()?.PlayerData?.Name
+                    ?? entity.FindComponent<ComponentCreature>()?.DisplayName
+                    ?? entity.ValuesDictionary?.DatabaseObject?.Name
+                    ?? "Entity";
+                source.Console?.WriteSuccess($"Cleared {cleared} effect(s) from {targetName}.");
             }
             return total;
         }
@@ -256,11 +291,11 @@ namespace ZanJhat.Core
                 source.Console?.WriteInfo("No active status effects.");
                 return 0;
             }
-            double now = source.SubsystemConsole?.m_subsystemGameInfo?.TotalElapsedGameTime ?? 0.0;
             foreach (Effect eff in comp.Effects)
             {
-                double rem = Math.Max(0.0, eff.EndTime - now);
-                source.Console?.WriteRichLine($"  <color=95,235,255>{eff.Name}</color> [{eff.EffectType}] - Remaining: <color=255,230,85>{rem:0.0}s</color>");
+                string remLabel = eff.IsInfinite ? "∞" : $"{eff.RemainingTime:0.0}s";
+                string extra = eff is StackEffect s ? $" x{s.CurrentStack}" : (eff is LevelEffect l ? $" Lv {l.CurrentLevel}" : string.Empty);
+                source.Console?.WriteRichLine($"  <color=95,235,255>{eff.Name}{extra}</color> [{eff.EffectType}] - Remaining: <color=255,230,85>{remLabel}</color>");
             }
             return comp.Effects.Count;
         }

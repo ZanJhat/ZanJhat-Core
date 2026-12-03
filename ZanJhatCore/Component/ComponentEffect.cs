@@ -1,153 +1,288 @@
-using Engine;
-using Engine.Graphics;
-using Engine.Media;
-using Engine.Serialization;
-using GameEntitySystem;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Xml.Linq;
-using TemplatesDatabase;
-using System.IO;
-using System.Text;
-using XmlUtilities;
+using Engine;
+using Engine.Graphics;
 using Game;
+using GameEntitySystem;
+using TemplatesDatabase;
 
 namespace ZanJhat.Core
 {
+    /// <summary>
+    /// Component xử lý hệ thống Effect lõi cho mọi Entity (sinh vật, người chơi, mob tùy chỉnh).
+    /// Quản lý vòng đời hiệu ứng, tra cứu O(1), nhịp tick định kỳ, vẽ 3D dùng chung shader
+    /// và lưu/tải dữ liệu. Các tính năng HUD/UI riêng của người chơi nằm ở lớp con <see cref="ComponentPlayerEffect" />.
+    /// </summary>
     public class ComponentEffect : Component, IUpdateable, IDrawable
     {
+        private static OutlineShader s_sharedOutlineShader;
+
+        /// <summary>Shader viền phát sáng dùng chung toàn cục (khởi tạo lười, tránh tốn bộ nhớ GPU cho từng sinh vật).</summary>
+        public static OutlineShader SharedOutlineShader => s_sharedOutlineShader ??= new OutlineShader();
+
         public SubsystemTime m_subsystemTime;
         public SubsystemGameInfo m_subsystemGameInfo;
         public SubsystemParticles m_subsystemParticles;
         public SubsystemModelsRenderer m_subsystemModelsRenderer;
 
-        public ComponentPlayer m_componentPlayer;
         public ComponentSickness m_componentSickness;
         public ComponentFlu m_componentFlu;
         public ComponentOnFire m_componentOnFire;
         public ComponentLocomotion m_componentLocomotion;
         public ComponentHealth m_componentHealth;
         public ComponentBody m_componentBody;
-        public ComponentGui m_componentGui;
         public ComponentCreatureModel m_componentCreatureModel;
         public ComponentModel m_componentModel;
 
-        public OutlineShader m_outlineShader;
+        /// <summary>Giữ thuộc tính tương thích ngược, trỏ tới <see cref="SharedOutlineShader" /> dùng chung.</summary>
+        public OutlineShader m_outlineShader => SharedOutlineShader;
 
-        public EffectSettings m_effectSettings;
-        public float Scale => m_effectSettings.Scale;
-        // Cài đặt gần nhất
-        public float m_lastScale;
-        public LayoutDirection m_lastLayoutDirection;
+        private readonly List<Effect> m_effects = new();
+        private readonly Dictionary<string, Effect> m_effectsById = new(StringComparer.OrdinalIgnoreCase);
 
-        public AutoSizeCanvasWidget m_effectsWidget;
-        public StackPanelWidget m_effectsPanel;
-
-        private List<Effect> m_effects = new List<Effect>();
         public IReadOnlyList<Effect> Effects => m_effects;
+
+        /// <summary>Bộ đếm tăng dần mỗi khi danh sách hoặc trạng thái hiệu ứng thay đổi (dùng để đồng bộ UI hiệu quả).</summary>
+        public int GuiVersion { get; protected set; }
 
         public bool m_isGuiDirty;
 
-        public PrimitivesRenderer3D PrimitivesRenderer = new();
+        private PrimitivesRenderer3D m_primitivesRenderer;
+        public PrimitivesRenderer3D PrimitivesRenderer => m_primitivesRenderer ??= new PrimitivesRenderer3D();
 
-        // Hook trước khi Add: Cho phép module khác quyết định có cho phép add effect này không (Ví dụ: Đeo nhẫn kháng độc -> return false)
+        /// <summary>Hook tiền áp dụng: trả về <c>false</c> để chặn/kháng hiệu ứng.</summary>
         public event Func<Effect, bool> EffectAdding;
 
-        // Hook sau khi Add/Merge thành công: Dùng để play âm thanh, hiện particle, update chỉ số...
+        /// <summary>Hook sau khi thêm mới hiệu ứng thành công.</summary>
         public event Action<Effect> EffectAdded;
+
+        /// <summary>Hook sau khi hợp nhất hiệu ứng trùng loại.</summary>
         public event Action<Effect> EffectMerged;
 
-        // Hook khi Effect bị xóa (bất kể là do hết giờ, bị dispel hay gọi hàm Remove)
+        /// <summary>Hook khi hiệu ứng bị gỡ bỏ (do Remove, Expire hoặc Dispel).</summary>
         public event Action<Effect> EffectRemoved;
 
-        // Hook cho UI: Cho phép module khác chèn thêm icon phụ, đổi màu viền, hoặc add thêm tooltip vào nút Effect
-        public event Action<Effect, BitmapButtonWidget> EffectUiBuilt;
+        /// <summary>Hook riêng khi hiệu ứng hết thời gian.</summary>
+        public event Action<Effect> EffectExpired;
+
+        /// <summary>Hook riêng khi hiệu ứng bị hóa giải.</summary>
+        public event Action<Effect> EffectDispelled;
 
         public UpdateOrder UpdateOrder => UpdateOrder.Default;
 
-        public int[] DrawOrders
+        /// <summary>
+        /// Trả về mảng DrawOrders ổn định đã đăng ký tại <see cref="EffectManager" /> để <c>SubsystemDrawing</c>
+        /// đăng ký chính xác ngay khi Entity sinh ra và không tạo rác GC mỗi frame.
+        /// </summary>
+        public int[] DrawOrders => EffectManager.RegisteredDrawOrders;
+
+        protected void MarkGuiDirty()
         {
-            get => m_effects.SelectMany(e => e.DrawOrders).Distinct().ToArray();
+            GuiVersion++;
+            m_isGuiDirty = true;
+        }
+
+        public bool HasEffect(string effectId) =>
+            !string.IsNullOrWhiteSpace(effectId) && m_effectsById.ContainsKey(effectId);
+
+        public bool HasEffect<T>() where T : Effect
+        {
+            for (int i = 0; i < m_effects.Count; i++)
+            {
+                if (m_effects[i] is T)
+                    return true;
+            }
+            return false;
+        }
+
+        public Effect GetEffect(string effectId) =>
+            !string.IsNullOrWhiteSpace(effectId) && m_effectsById.TryGetValue(effectId, out Effect effect)
+                ? effect
+                : null;
+
+        public T GetEffect<T>() where T : Effect
+        {
+            for (int i = 0; i < m_effects.Count; i++)
+            {
+                if (m_effects[i] is T typed)
+                    return typed;
+            }
+            return null;
+        }
+
+        public virtual bool AddEffect(string effectId, double duration, int levelOrStack = 1, Entity source = null)
+        {
+            Effect effect = EffectManager.CreateEffect(effectId, this, duration, levelOrStack);
+            if (effect == null)
+                return false;
+
+            effect.SourceEntity = source;
+            return AddEffectInternal(effect);
         }
 
         public virtual void AddEffect(Effect effect)
         {
+            AddEffectInternal(effect);
+        }
+
+        protected virtual bool AddEffectInternal(Effect effect)
+        {
+            if (effect == null)
+                return false;
+
             // --- HOOK: PRE-ADD (HỆ THỐNG KHÁNG TÍNH) ---
             if (EffectAdding != null)
             {
-                // Duyệt qua tất cả các hàm đăng ký, nếu có bất kỳ hàm nào trả về false -> Hủy bỏ add effect
                 foreach (Func<Effect, bool> handler in EffectAdding.GetInvocationList())
                 {
                     if (!handler.Invoke(effect))
-                        return;
+                        return false;
                 }
             }
 
-            double currentTime = m_subsystemGameInfo.TotalElapsedGameTime;
-
-            // Tìm effect cùng loại (theo Name)
-            Effect existingEffect = m_effects.FirstOrDefault(e => e.Name == effect.Name);
-
-            if (existingEffect == null)
+            // Hiệu ứng tức thời (Instant Health / Instant Damage...)
+            if (effect.IsInstantaneous)
             {
-                // Nếu chưa tồn tại thì thêm mới
-                m_effects.Add(effect);
-                effect.OnEffectAdded(currentTime);
+                effect.OnInstantApply(effect.SourceEntity);
+                EffectAdded?.Invoke(effect);
+                return true;
+            }
 
-                // --- HOOK: POST-ADD ---
+            double currentTime = m_subsystemGameInfo?.TotalElapsedGameTime ?? 0.0;
+            string key = effect.Id;
+
+            if (!m_effectsById.TryGetValue(key, out Effect existingEffect))
+            {
+                m_effects.Add(effect);
+                m_effectsById[key] = effect;
+                effect.OnEffectAdded(currentTime);
                 EffectAdded?.Invoke(effect);
             }
             else
             {
-                // Nếu đã tồn tại thì hợp nhất
                 existingEffect.Merge(effect, currentTime);
-
-                // --- HOOK: MERGED ---
                 EffectMerged?.Invoke(existingEffect);
             }
 
-            m_isGuiDirty = true;
+            MarkGuiDirty();
+            return true;
+        }
+
+        public virtual bool RemoveEffect(string effectId)
+        {
+            Effect effect = GetEffect(effectId);
+            if (effect == null)
+                return false;
+
+            RemoveEffect(effect);
+            return true;
+        }
+
+        public virtual bool RemoveEffect<T>() where T : Effect
+        {
+            T effect = GetEffect<T>();
+            if (effect == null)
+                return false;
+
+            RemoveEffect(effect);
+            return true;
         }
 
         public virtual void RemoveEffect(Effect effect)
         {
+            if (effect == null || !m_effects.Remove(effect))
+                return;
+
+            m_effectsById.Remove(effect.Id);
             effect.OnEffectRemoved();
-
-            // Hook
             EffectRemoved?.Invoke(effect);
-
-            m_effects.Remove(effect);
-            m_isGuiDirty = true;
+            MarkGuiDirty();
         }
 
         public virtual void ExpireEffect(Effect effect)
         {
-            double currentTime = m_subsystemGameInfo.TotalElapsedGameTime;
+            if (effect == null)
+                return;
+
+            double currentTime = m_subsystemGameInfo?.TotalElapsedGameTime ?? 0.0;
 
             if (effect.OnEffectExpired(currentTime))
             {
-                // Hook
-                EffectRemoved?.Invoke(effect);
-
-                m_effects.Remove(effect);
-                m_isGuiDirty = true;
+                if (m_effects.Remove(effect))
+                {
+                    m_effectsById.Remove(effect.Id);
+                    effect.OnEffectRemoved();
+                    EffectExpired?.Invoke(effect);
+                    EffectRemoved?.Invoke(effect);
+                    MarkGuiDirty();
+                }
+            }
+            else
+            {
+                // Ví dụ StackEffect giảm 1 stack và gia hạn tiếp -> cần làm mới HUD
+                MarkGuiDirty();
             }
         }
 
-        public virtual void DispelleEffect(Effect effect)
+        /// <summary>Hóa giải một hiệu ứng cụ thể.</summary>
+        public virtual bool DispelEffect(Effect effect)
         {
-            double currentTime = m_subsystemGameInfo.TotalElapsedGameTime;
+            if (effect == null)
+                return false;
+
+            double currentTime = m_subsystemGameInfo?.TotalElapsedGameTime ?? 0.0;
 
             if (effect.OnEffectDispelled(currentTime))
             {
-                // Hook
-                EffectRemoved?.Invoke(effect);
-
-                m_effects.Remove(effect);
-                m_isGuiDirty = true;
+                if (m_effects.Remove(effect))
+                {
+                    m_effectsById.Remove(effect.Id);
+                    effect.OnEffectRemoved();
+                    EffectDispelled?.Invoke(effect);
+                    EffectRemoved?.Invoke(effect);
+                    MarkGuiDirty();
+                    return true;
+                }
             }
+            return false;
+        }
+
+        public virtual bool DispelEffect(string effectId)
+        {
+            Effect effect = GetEffect(effectId);
+            return effect != null && DispelEffect(effect);
+        }
+
+        /// <summary>Hóa giải toàn bộ hiệu ứng (có thể lọc theo <see cref="EffectType" />, ví dụ chỉ xóa Debuff).</summary>
+        public virtual int DispelAll(EffectType? filter = null)
+        {
+            int count = 0;
+            for (int i = m_effects.Count - 1; i >= 0; i--)
+            {
+                Effect effect = m_effects[i];
+                if (filter.HasValue && effect.EffectType != filter.Value)
+                    continue;
+
+                if (DispelEffect(effect))
+                    count++;
+            }
+            return count;
+        }
+
+        /// <summary>Xóa cưỡng bức toàn bộ hiệu ứng (có thể lọc theo <see cref="EffectType" />).</summary>
+        public virtual int ClearEffects(EffectType? filter = null)
+        {
+            int count = 0;
+            for (int i = m_effects.Count - 1; i >= 0; i--)
+            {
+                Effect effect = m_effects[i];
+                if (filter.HasValue && effect.EffectType != filter.Value)
+                    continue;
+
+                RemoveEffect(effect);
+                count++;
+            }
+            return count;
         }
 
         public virtual void Update(float dt)
@@ -156,9 +291,27 @@ namespace ZanJhat.Core
 
             for (int i = m_effects.Count - 1; i >= 0; i--)
             {
+                if (i >= m_effects.Count)
+                    continue;
+
                 Effect effect = m_effects[i];
                 effect.Update(dt);
-                if (currentTime >= effect.EndTime)
+
+                // Xử lý nhịp tick định kỳ (tương đương applyEffectTick của Minecraft)
+                double interval = effect.TickInterval;
+                if (interval > 0.0)
+                {
+                    effect.m_tickAccumulator += dt;
+                    while (effect.m_tickAccumulator >= interval)
+                    {
+                        effect.m_tickAccumulator -= interval;
+                        effect.OnEffectTick(currentTime);
+                        if (!m_effectsById.ContainsKey(effect.Id))
+                            break;
+                    }
+                }
+
+                if (!effect.IsInfinite && currentTime >= effect.EndTime && m_effectsById.ContainsKey(effect.Id))
                 {
                     ExpireEffect(effect);
                 }
@@ -168,64 +321,10 @@ namespace ZanJhat.Core
             {
                 UpdateBaseEffect();
             }
-
-            // Kiểm tra Settings thay đổi
-            if (m_effectSettings.Scale != m_lastScale || m_effectSettings.LayoutDirection != m_lastLayoutDirection)
-            {
-                m_lastScale = m_effectSettings.Scale;
-                m_lastLayoutDirection = m_effectSettings.LayoutDirection;
-
-                if (m_effectsPanel != null)
-                {
-                    m_effectsPanel.Direction = m_effectSettings.LayoutDirection;
-                    m_effectsPanel.Margin = new Vector2(-4f * m_lastScale);
-                }
-
-                m_isGuiDirty = true;
-            }
-
-            // Kiểm tra click từng button
-            if (m_componentGui != null && m_effectsWidget != null && m_effectsPanel != null)
-            {
-                WidgetUtils.SetAnchor(m_effectsWidget, m_componentGui.ControlsContainerWidget, m_effectSettings.Anchor, m_effectSettings.MarginX, m_effectSettings.MarginY);
-
-                foreach (BitmapButtonWidget childButton in m_effectsPanel.Children.OfType<BitmapButtonWidget>())
-                {
-                    if (childButton.IsClicked)
-                    {
-                        if (m_componentPlayer.ComponentGui.ModalPanelWidget is EffectsWidget)
-                            m_componentPlayer.ComponentGui.ModalPanelWidget = null;
-                        else
-                            m_componentPlayer.ComponentGui.ModalPanelWidget = new EffectsWidget(this);
-                    }
-                }
-            }
-
-            if (m_isGuiDirty)
-            {
-                UpdateGui();
-                m_isGuiDirty = false;
-            }
-
-            UpdateProgress(currentTime);
-
-            if (m_effectsWidget != null)
-                m_effectsWidget.IsVisible = m_effectSettings.ShowHUD;
-
-            /*if (m_subsystemTime.PeriodicGameTimeEvent(5.0, 0.0))
-            {
-                AddEffect(new GlowingEffect(this, 10.0));
-
-                if (m_componentSickness != null)
-                    m_componentSickness.m_sicknessDuration = 10f;
-
-                if (m_componentFlu != null)
-                    m_componentFlu.m_fluDuration = 10f;
-            }*/
-
         }
 
-        public void UpdateBaseEffect()
+        /// <summary>Đồng bộ các trạng thái gốc của Survivalcraft (Sickness, Flu, OnFire, Stun) vào hệ thống Effect.</summary>
+        public virtual void UpdateBaseEffect()
         {
             if (m_componentSickness != null && m_componentSickness.IsSick)
                 AddEffect(new SicknessEffect(this, m_componentSickness.m_sicknessDuration));
@@ -236,153 +335,45 @@ namespace ZanJhat.Core
             if (m_componentOnFire != null && m_componentOnFire.IsOnFire)
                 AddEffect(new OnFireEffect(this, m_componentOnFire.m_fireDuration));
 
-
             if (m_componentLocomotion != null && m_componentLocomotion.StunTime > 0f)
                 AddEffect(new StunEffect(this, m_componentLocomotion.StunTime));
-        }
-
-        public void UpdateGui()
-        {
-            if (m_componentGui == null || m_effectsWidget == null || m_effectsPanel == null)
-                return;
-
-            m_effectsPanel.Children.Clear();
-            double currentTime = m_subsystemGameInfo.TotalElapsedGameTime;
-
-            int totalEffects = m_effects.Count;
-
-            for (int i = m_effects.Count - 1; i >= 0; i--)
-            {
-                // Nếu đã hiển thị đủ 4 ô thì dừng
-                if (m_effectsPanel.Children.Count >= 4)
-                    break;
-
-                Effect effect = m_effects[i];
-
-                Vector2 margin = m_effectSettings.LayoutDirection == LayoutDirection.Vertical ? new Vector2(0f, 2f * Scale) : new Vector2(2f * Scale, 0f);
-
-                BitmapButtonWidget bitmapButton = new BitmapButtonWidget
-                {
-                    Size = new Vector2(64f * Scale),
-                    Margin = margin,
-                    FontScale = 1f * Scale
-                };
-                bitmapButton.m_rectangleWidget.FillColor = new Color(33, 33, 33);
-                bitmapButton.m_rectangleWidget.OutlineColor = new Color(85, 85, 85);
-                bitmapButton.m_rectangleWidget.OutlineThickness = 2f * Scale;
-
-                // Nếu đã hiển thị 3 ô VÀ tổng số hiệu ứng > 4
-                if (m_effectsPanel.Children.Count == 3 && totalEffects > 4)
-                {
-                    // Hiển thị ô thứ 4 với số lượng còn lại sau 3 ô đầu
-                    bitmapButton.Text = $"+{totalEffects - 3}";
-
-                    m_effectsPanel.Children.Add(bitmapButton);
-                    break;
-                }
-                else
-                {
-                    // Hiển thị icon hiệu ứng bình thường
-                    Subtexture icon = ContentManager.Get<Subtexture>(effect.IconPath, null, false);
-
-                    if (icon == null)
-                    {
-                        Log.Warning($"[Effect] {effect.IconPath} is missing. Use fallback");
-                        icon = ContentManager.Get<Subtexture>("Textures/Gui/Unavailable");
-                    }
-
-                    bitmapButton.m_imageWidget.Subtexture = icon;
-                    bitmapButton.m_imageWidget.Margin = new Vector2(5f * Scale);
-                    bitmapButton.m_imageWidget.IsVisible = true;
-                    bitmapButton.m_imageWidget.OutlineColor = Color.Transparent;
-                    bitmapButton.m_imageWidget.TextureLinearFilter = false;
-
-                    string text = "";
-
-                    if (effect is StackEffect stackEffect)
-                        text = $"x{stackEffect.CurrentStack}";
-                    else if (effect is LevelEffect levelEffect)
-                        text = $"Lv {levelEffect.CurrentLevel}";
-
-                    WidgetUtils.AddLabel(bitmapButton, text, Color.White, 0.5f * Scale, false, new Vector2(2f * Scale), WidgetAlignment.Far, WidgetAlignment.Near);
-
-                    ValueFillWidget valueFill = new ValueFillWidget
-                    {
-                        Value = MathUtils.Saturate(1f - effect.Progress),
-                        BarSize = new Vector2(2f * Scale, 0f),
-                        LayoutDirection = LayoutDirection.Vertical,
-                        VerticalAlignment = WidgetAlignment.Stretch,
-                        HorizontalAlignment = WidgetAlignment.Far,
-                        FlipDirection = true,
-                        Margin = new Vector2(2f * Scale)
-                    };
-                    bitmapButton.Children.Add(valueFill);
-
-                    // --- HOOK: UI BUILT ---
-                    // Cho phép các hệ thống khác sửa đổi bitmapButton trước khi nó được render (VD: đổi màu chữ, thêm viền, thêm Tooltip)
-                    EffectUiBuilt?.Invoke(effect, bitmapButton);
-
-                    m_effectsPanel.Children.Add(bitmapButton);
-                }
-            }
-        }
-
-        public void UpdateProgress(double currentTime)
-        {
-            if (m_effectsPanel == null || m_effects.Count == 0)
-                return;
-
-            int childIndex = 0;
-
-            for (int i = m_effects.Count - 1; i >= 0; i--)
-            {
-                if (childIndex >= m_effectsPanel.Children.Count)
-                    break;
-
-                // Nếu đây là ô thứ 4 và tổng số effect > 4 (ô hiển thị "+X"), thì bỏ qua vì nó không có progress bar
-                if (childIndex == 3 && m_effects.Count > 4)
-                    break;
-
-                Widget child = m_effectsPanel.Children[childIndex];
-
-                if (child is BitmapButtonWidget bitmapButton)
-                {
-                    // Tìm ValueFillWidget bên trong button
-                    ValueFillWidget valueFill = bitmapButton.Children.OfType<ValueFillWidget>().FirstOrDefault();
-                    if (valueFill != null)
-                    {
-                        Effect effect = m_effects[i];
-                        valueFill.Value = MathUtils.Saturate(1f - effect.Progress);
-                    }
-                }
-                childIndex++;
-            }
         }
 
         public override void OnEntityRemoved()
         {
             for (int i = m_effects.Count - 1; i >= 0; i--)
             {
-                Effect effect = m_effects[i];
-                effect.OnEntityRemoved();
+                m_effects[i].OnEntityRemoved();
             }
         }
 
-        public void Draw(Camera camera, int drawOrder)
+        public virtual void Draw(Camera camera, int drawOrder)
         {
+            if (m_effects.Count == 0)
+                return;
+
             bool hasDrawnAnything = false;
 
-            foreach (Effect effect in m_effects)
+            for (int i = 0; i < m_effects.Count; i++)
             {
-                if (effect.DrawOrders.Contains(drawOrder))
+                Effect effect = m_effects[i];
+                int[] orders = effect.DrawOrders;
+                if (orders == null || orders.Length == 0)
+                    continue;
+
+                for (int j = 0; j < orders.Length; j++)
                 {
-                    effect.Draw(camera, drawOrder);
-                    hasDrawnAnything = true;
+                    if (orders[j] == drawOrder)
+                    {
+                        effect.Draw(camera, drawOrder);
+                        hasDrawnAnything = true;
+                        break;
+                    }
                 }
             }
 
-            if (hasDrawnAnything)
-                PrimitivesRenderer.Flush(camera.ViewProjectionMatrix);
+            if (hasDrawnAnything && m_primitivesRenderer != null)
+                m_primitivesRenderer.Flush(camera.ViewProjectionMatrix);
         }
 
         public override void Load(ValuesDictionary valuesDictionary, IdToEntityMap idToEntityMap)
@@ -393,51 +384,16 @@ namespace ZanJhat.Core
             m_subsystemParticles = Project.FindSubsystem<SubsystemParticles>(true);
             m_subsystemModelsRenderer = Project.FindSubsystem<SubsystemModelsRenderer>(true);
 
-            m_componentPlayer = Entity.FindComponent<ComponentPlayer>();
             m_componentSickness = Entity.FindComponent<ComponentSickness>();
             m_componentFlu = Entity.FindComponent<ComponentFlu>();
             m_componentOnFire = Entity.FindComponent<ComponentOnFire>();
             m_componentLocomotion = Entity.FindComponent<ComponentLocomotion>();
             m_componentHealth = Entity.FindComponent<ComponentHealth>();
             m_componentBody = Entity.FindComponent<ComponentBody>();
-            m_componentGui = Entity.FindComponent<ComponentGui>();
             m_componentCreatureModel = Entity.FindComponent<ComponentCreatureModel>();
             m_componentModel = Entity.FindComponent<ComponentModel>();
 
-            m_outlineShader = new OutlineShader();
-
-            m_effectSettings = CoreSettingsManager.EffectSettings;
-            m_lastScale = m_effectSettings.Scale;
-            m_lastLayoutDirection = m_effectSettings.LayoutDirection;
-
-            if (m_componentGui != null)
-            {
-                m_effectsWidget = m_componentGui.ControlsContainerWidget.Children.Find<AutoSizeCanvasWidget>("EffectsWidget", false);
-                m_effectsPanel = m_componentGui.ControlsContainerWidget.Children.Find<StackPanelWidget>("EffectsPanel", false);
-
-                if (m_effectsWidget == null || m_effectsPanel == null)
-                    CreateEffectsWidget();
-            }
-
             LoadEffect(valuesDictionary);
-        }
-
-        public void CreateEffectsWidget()
-        {
-            m_effectsWidget = new AutoSizeCanvasWidget
-            {
-                Name = "EffectsWidget"
-            };
-
-            m_effectsPanel = new StackPanelWidget
-            {
-                Name = "EffectsPanel",
-                Direction = m_effectSettings.LayoutDirection,
-                Margin = new Vector2(-4f * Scale)
-            };
-            m_effectsWidget.Children.Add(m_effectsPanel);
-
-            m_componentGui.ControlsContainerWidget.Children.Insert(0, m_effectsWidget);
         }
 
         public override void Save(ValuesDictionary valuesDictionary, EntityToIdMap entityToIdMap)
@@ -452,30 +408,32 @@ namespace ZanJhat.Core
 
             if (effectsDataDict != null)
             {
-                // Duyệt qua các key (Effect_0, Effect_1...)
                 int index = 0;
                 while (true)
                 {
                     ValuesDictionary singleEffectDict = effectsDataDict.GetValue<ValuesDictionary>($"Effect_{index}", null);
-
-                    // Nếu không tìm thấy effect nào ở index này nữa thì thoát vòng lặp
                     if (singleEffectDict == null)
                         break;
 
-                    string effectName = singleEffectDict.GetValue<string>("Name", null);
+                    string effectKey = singleEffectDict.GetValue<string>("Id", null)
+                        ?? singleEffectDict.GetValue<string>("Name", null);
 
-                    if (!string.IsNullOrEmpty(effectName))
+                    if (!string.IsNullOrEmpty(effectKey))
                     {
-                        Effect effect = EffectManager.CreateEffect(effectName, this);
-
+                        Effect effect = EffectManager.CreateEffect(effectKey, this);
                         if (effect != null)
                         {
                             effect.Load(singleEffectDict);
-                            m_effects.Add(effect);
+                            if (!m_effectsById.ContainsKey(effect.Id))
+                            {
+                                m_effects.Add(effect);
+                                m_effectsById[effect.Id] = effect;
+                                effect.OnEffectLoaded();
+                            }
                         }
                         else
                         {
-                            Log.Warning($"[ComponentEffect] Failed to create effect: {effectName}");
+                            Log.Warning($"[ComponentEffect] Failed to create effect: {effectKey}");
                         }
                     }
 
@@ -483,7 +441,7 @@ namespace ZanJhat.Core
                 }
             }
 
-            m_isGuiDirty = true;
+            MarkGuiDirty();
         }
 
         public virtual void SaveEffect(ValuesDictionary valuesDictionary)
@@ -491,19 +449,15 @@ namespace ZanJhat.Core
             ValuesDictionary effectsDataDict = new ValuesDictionary();
             int index = 0;
 
-            foreach (Effect effect in m_effects)
+            for (int i = 0; i < m_effects.Count; i++)
             {
+                Effect effect = m_effects[i];
                 if (effect.NeedSave)
                 {
                     ValuesDictionary singleEffectDict = new ValuesDictionary();
-
-                    // Bắt buộc phải lưu Name để lúc Load biết đường tạo đúng class
+                    singleEffectDict.SetValue("Id", effect.Id);
                     singleEffectDict.SetValue("Name", effect.Name);
-
-                    // Gọi hàm Save của từng effect
                     effect.Save(singleEffectDict);
-
-                    // Lưu vào dictionary tổng với key tăng dần (Effect_0, Effect_1,...)
                     effectsDataDict.SetValue($"Effect_{index}", singleEffectDict);
                     index++;
                 }
