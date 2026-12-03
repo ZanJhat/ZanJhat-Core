@@ -12,7 +12,7 @@ namespace ZanJhat.Core
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
-            var clearNode = dispatcher.Register(
+            LiteralCommandNode<CommandSource> clearNode = dispatcher.Register(
                 Commands.Literal("clear", "Xóa toàn bộ log trên màn hình Console.")
                     .Executes(ctx => { ctx.Source.Console?.Clear(); return 1; }));
             Commands.RegisterAlias(dispatcher, "cls", clearNode);
@@ -54,9 +54,9 @@ namespace ZanJhat.Core
                     .Then(Commands.Literal("list")
                         .Executes(ctx =>
                         {
-                            var aliases = ctx.Source.SubsystemConsole.Aliases;
+                            Dictionary<string, string> aliases = ctx.Source.SubsystemConsole.Aliases;
                             if (aliases.Count == 0) { ctx.Source.Console?.WriteInfo("No aliases defined."); return 0; }
-                            foreach (var kv in aliases.OrderBy(k => k.Key))
+                            foreach (KeyValuePair<string, string> kv in aliases.OrderBy(k => k.Key))
                                 ctx.Source.Console?.WriteRichLine($"  <color=255,230,100>/{kv.Key}</color> -> /{kv.Value}");
                             return aliases.Count;
                         })));
@@ -89,8 +89,8 @@ namespace ZanJhat.Core
                     .Then(Commands.Literal("list")
                         .Executes(ctx =>
                         {
-                            var vars = ctx.Source.SubsystemConsole.BuildEffectiveVariables(ctx.Source);
-                            foreach (var kv in vars.OrderBy(k => k.Key))
+                            IReadOnlyDictionary<string, string> vars = ctx.Source.SubsystemConsole.BuildEffectiveVariables(ctx.Source);
+                            foreach (KeyValuePair<string, string> kv in vars.OrderBy(k => k.Key))
                                 ctx.Source.Console?.WriteRichLine($"  <color=90,235,255>${kv.Key}</color> = {kv.Value}");
                             return vars.Count;
                         })));

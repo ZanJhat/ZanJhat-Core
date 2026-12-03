@@ -139,7 +139,7 @@ namespace ZanJhat.Core
 
         public static EntitySelector Parse(string input)
         {
-            var reader = new BrigadierStringReader(input?.Trim() ?? string.Empty);
+            BrigadierStringReader reader = new BrigadierStringReader(input?.Trim() ?? string.Empty);
             EntitySelector selector = Parse(reader);
             reader.SkipWhitespace();
             if (reader.CanRead())
@@ -166,7 +166,7 @@ namespace ZanJhat.Core
                     throw CommandSyntaxException.Create(reader, $"Unknown selector '@{varChar}'. Supported: @s, @p, @a, @r, @e.");
                 }
 
-                var selector = new EntitySelector(string.Empty, "@" + varChar, true);
+                EntitySelector selector = new EntitySelector(string.Empty, "@" + varChar, true);
                 if (varChar == 'p') { selector.Sort = EntitySortMode.Nearest; selector.Limit = 1; }
                 else if (varChar == 'r') { selector.Sort = EntitySortMode.Random; selector.Limit = 1; }
 
@@ -329,7 +329,7 @@ namespace ZanJhat.Core
 
         public List<Entity> ResolveEntities(CommandSource source)
         {
-            var results = new List<Entity>();
+            List<Entity> results = new List<Entity>();
             if (source == null || source.Project == null)
                 return results;
 
@@ -382,7 +382,7 @@ namespace ZanJhat.Core
                     break;
             }
 
-            var filtered = new List<Entity>();
+            List<Entity> filtered = new List<Entity>();
             foreach (Entity entity in candidates)
             {
                 if (MatchesFilters(entity, origin))
@@ -411,7 +411,7 @@ namespace ZanJhat.Core
 
         public List<ComponentPlayer> ResolvePlayers(CommandSource source)
         {
-            var players = new List<ComponentPlayer>();
+            List<ComponentPlayer> players = new List<ComponentPlayer>();
             foreach (Entity e in ResolveEntities(source))
             {
                 ComponentPlayer p = e.FindComponent<ComponentPlayer>();
@@ -552,7 +552,7 @@ namespace ZanJhat.Core
                 return valBuilder.BuildFuture();
             }
 
-            foreach (var item in new[] { ("@s", "Nguồn hiện tại"), ("@p", "Người chơi gần nhất"), ("@a", "Tất cả người chơi"), ("@r", "Người chơi ngẫu nhiên"), ("@e", "Tất cả thực thể") })
+            foreach ((string, string) item in new[] { ("@s", "Nguồn hiện tại"), ("@p", "Người chơi gần nhất"), ("@a", "Tất cả người chơi"), ("@r", "Người chơi ngẫu nhiên"), ("@e", "Tất cả thực thể") })
             {
                 if (item.Item1.StartsWith(rem, StringComparison.OrdinalIgnoreCase))
                     builder.Suggest(item.Item1, item.Item2);

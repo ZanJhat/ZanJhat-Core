@@ -203,7 +203,7 @@ namespace ZanJhat.Core
     {
         public static LiteralArgumentBuilder<CommandSource> Literal(string name, string description = null)
         {
-            var builder = LiteralArgumentBuilder<CommandSource>.Create(name);
+            LiteralArgumentBuilder<CommandSource> builder = LiteralArgumentBuilder<CommandSource>.Create(name);
             if (!string.IsNullOrEmpty(description))
                 builder.WithDescription(description);
             return builder;
@@ -211,7 +211,7 @@ namespace ZanJhat.Core
 
         public static RequiredArgumentBuilder<CommandSource, T> Argument<T>(string name, IArgumentType<T> type, string description = null)
         {
-            var builder = RequiredArgumentBuilder<CommandSource, T>.Create(name, type);
+            RequiredArgumentBuilder<CommandSource, T> builder = RequiredArgumentBuilder<CommandSource, T>.Create(name, type);
             if (!string.IsNullOrEmpty(description))
                 builder.WithDescription(description);
             return builder;

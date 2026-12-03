@@ -136,7 +136,7 @@ namespace ZanJhat.Core
         {
             for (int i = 0; i < m_rows.Count; i++)
             {
-                var (effect, nameLabel, timeLabel) = m_rows[i];
+                (Effect effect, LabelWidget nameLabel, LabelWidget timeLabel) = m_rows[i];
                 nameLabel.Text = FormatEffectTitle(effect);
                 timeLabel.Text = FormatRemainingTime(effect);
             }

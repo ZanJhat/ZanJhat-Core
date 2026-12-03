@@ -222,7 +222,7 @@ namespace ZanJhat.Core
 
         public CommandContextBuilder<TSource> Copy()
         {
-            var copy = new CommandContextBuilder<TSource>(Dispatcher, Source, RootNode, Range.Start)
+            CommandContextBuilder<TSource> copy = new CommandContextBuilder<TSource>(Dispatcher, Source, RootNode, Range.Start)
             {
                 Command = Command,
                 Child = Child,
@@ -230,7 +230,7 @@ namespace ZanJhat.Core
                 RedirectModifier = RedirectModifier,
                 IsForked = IsForked
             };
-            foreach (var kv in m_arguments) copy.m_arguments[kv.Key] = kv.Value;
+            foreach (KeyValuePair<string, object> kv in m_arguments) copy.m_arguments[kv.Key] = kv.Value;
             copy.m_nodes.AddRange(m_nodes);
             return copy;
         }

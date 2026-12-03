@@ -176,7 +176,7 @@ namespace ZanJhat.Core
                 return;
 
             string raw = textBox.Text ?? string.Empty;
-            var filtered = new StringBuilder(raw.Length);
+            StringBuilder filtered = new StringBuilder(raw.Length);
             for (int i = 0; i < raw.Length; i++)
             {
                 if (char.IsDigit(raw[i]))
@@ -276,7 +276,7 @@ namespace ZanJhat.Core
 
             for (int i = 0; i < m_suggestionButtons.Count; i++)
             {
-                var item = m_suggestionButtons[i];
+                (BevelledButtonWidget Button, string ReplacementLine, int NewCaret) item = m_suggestionButtons[i];
                 if (item.Button.IsClicked)
                 {
                     ApplySuggestion(item.ReplacementLine, item.NewCaret);
@@ -301,16 +301,16 @@ namespace ZanJhat.Core
         private void OpenBlockTypeSelector()
         {
             CommandBlock.Type[] options = { CommandBlock.Type.Impulse, CommandBlock.Type.Chain, CommandBlock.Type.Repeating };
-            var dialog = new ListSelectionDialog(
+            ListSelectionDialog dialog = new ListSelectionDialog(
                 "Block Type",
                 options,
                 54f,
                 obj =>
                 {
-                    var t = (CommandBlock.Type)obj;
+                    CommandBlock.Type t = (CommandBlock.Type)obj;
                     int iconData = CommandBlock.SetConditional(CommandBlock.SetBlockType(0, t), m_conditional);
                     int iconValue = Terrain.MakeBlockValue(CommandBlock.Index, 0, iconData);
-                    var row = new StackPanelWidget
+                    StackPanelWidget row = new StackPanelWidget
                     {
                         Direction = LayoutDirection.Horizontal,
                         HorizontalAlignment = WidgetAlignment.Near,
@@ -336,7 +336,7 @@ namespace ZanJhat.Core
                 },
                 obj =>
                 {
-                    var selected = (CommandBlock.Type)obj;
+                    CommandBlock.Type selected = (CommandBlock.Type)obj;
                     if (selected != m_blockType)
                     {
                         m_blockType = selected;
@@ -354,7 +354,7 @@ namespace ZanJhat.Core
         private void OpenConditionSelector()
         {
             bool[] options = { false, true };
-            var dialog = new ListSelectionDialog(
+            ListSelectionDialog dialog = new ListSelectionDialog(
                 "Condition",
                 options,
                 48f,
@@ -370,7 +370,7 @@ namespace ZanJhat.Core
         private void OpenElectricSelector()
         {
             bool[] options = { false, true };
-            var dialog = new ListSelectionDialog(
+            ListSelectionDialog dialog = new ListSelectionDialog(
                 "Electric",
                 options,
                 48f,
@@ -556,7 +556,7 @@ namespace ZanJhat.Core
                 int newCaret = prefix.Length + suggestion.Range.Start + display.Length + (addSpace ? 1 : 0);
                 m_currentSuggestions.Add((display, applied, newCaret));
 
-                var chipButton = new BevelledButtonWidget
+                BevelledButtonWidget chipButton = new BevelledButtonWidget
                 {
                     Text = display,
                     FontScale = 0.7f,

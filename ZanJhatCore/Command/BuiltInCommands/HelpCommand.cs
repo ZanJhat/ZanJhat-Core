@@ -12,7 +12,7 @@ namespace ZanJhat.Core
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
-            var helpNode = dispatcher.Register(
+            LiteralCommandNode<CommandSource> helpNode = dispatcher.Register(
                 Commands.Literal("help", "Hiển thị danh sách lệnh hoặc cú pháp chi tiết của một lệnh.")
                     .Executes(ctx => ShowAll(dispatcher, ctx.Source))
                     .Then(Commands.Argument("command", StringArgumentType.GreedyString())
@@ -35,7 +35,7 @@ namespace ZanJhat.Core
             IConsole console = source.Console;
             Dictionary<CommandNode<CommandSource>, string> usages = dispatcher.GetSmartUsage(dispatcher.Root, source);
             console?.WriteRichLine("<color=90,235,255>=== ZanJhat Core Command System (Brigadier 1.3.11) ===</color>");
-            foreach (var kv in usages.OrderBy(k => k.Key.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (KeyValuePair<CommandNode<CommandSource>, string> kv in usages.OrderBy(k => k.Key.Name, StringComparer.OrdinalIgnoreCase))
             {
                 string desc = string.IsNullOrEmpty(kv.Key.Description) ? string.Empty : $" <color=160,160,160>- {kv.Key.Description}</color>";
                 console?.WriteRichLine($"  <color=255,230,100>/{kv.Value}</color>{desc}");

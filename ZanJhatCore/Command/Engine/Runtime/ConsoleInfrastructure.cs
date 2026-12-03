@@ -289,7 +289,7 @@ namespace ZanJhat.Core
         private static string StripRichTags(string text)
         {
             if (string.IsNullOrEmpty(text) || text.IndexOf('<') < 0) return text;
-            var sb = new StringBuilder(text.Length);
+            StringBuilder sb = new StringBuilder(text.Length);
             int i = 0;
             while (i < text.Length)
             {
@@ -335,7 +335,7 @@ namespace ZanJhat.Core
         public static List<string> SplitChainedCommands(string rawInput)
         {
             List<ChainedCommandSegment> detailed = SplitChainedCommandSegments(rawInput);
-            var list = new List<string>(detailed.Count);
+            List<string> list = new List<string>(detailed.Count);
             foreach (ChainedCommandSegment seg in detailed)
                 list.Add(seg.Command);
             return list;
@@ -343,10 +343,10 @@ namespace ZanJhat.Core
 
         public static List<ChainedCommandSegment> SplitChainedCommandSegments(string rawInput)
         {
-            var segments = new List<ChainedCommandSegment>();
+            List<ChainedCommandSegment> segments = new List<ChainedCommandSegment>();
             if (string.IsNullOrWhiteSpace(rawInput)) return segments;
 
-            var current = new StringBuilder();
+            StringBuilder current = new StringBuilder();
             bool inSingle = false, inDouble = false, escaped = false;
             bool nextRequiresSuccess = false;
 
@@ -386,7 +386,7 @@ namespace ZanJhat.Core
             if (string.IsNullOrEmpty(input) || vars == null || vars.Count == 0 || input.IndexOf('$') < 0)
                 return input;
 
-            var sb = new StringBuilder(input.Length);
+            StringBuilder sb = new StringBuilder(input.Length);
             bool inSingle = false;
             for (int i = 0; i < input.Length; i++)
             {

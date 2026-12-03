@@ -292,7 +292,7 @@ namespace ZanJhat.Core
 
         private static void RegisterGameMode(CommandDispatcher<CommandSource> dispatcher)
         {
-            var gmNode = dispatcher.Register(
+            LiteralCommandNode<CommandSource> gmNode = dispatcher.Register(
                 Commands.Literal("gamemode", "Đổi chế độ chơi của thế giới và tự động lưu/tải lại để Survivalcraft 2 áp dụng.")
                     .Requires(s => s.HasPermission(2))
                     .Then(Commands.Argument("mode", EnumArgumentType<GameMode>.Create())

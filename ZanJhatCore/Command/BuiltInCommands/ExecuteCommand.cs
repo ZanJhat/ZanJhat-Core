@@ -28,7 +28,7 @@ namespace ZanJhat.Core
                             .Fork(rootNode, ctx =>
                             {
                                 List<Entity> entities = EntitySelectorArgumentType.GetSelector(ctx, "targets").ResolveEntities(ctx.Source);
-                                var list = new List<CommandSource>(entities.Count);
+                                List<CommandSource> list = new List<CommandSource>(entities.Count);
                                 foreach (Entity e in entities) list.Add(ctx.Source.WithEntity(e));
                                 return list;
                             })))
@@ -37,7 +37,7 @@ namespace ZanJhat.Core
                             .Fork(rootNode, ctx =>
                             {
                                 List<Entity> entities = EntitySelectorArgumentType.GetSelector(ctx, "targets").ResolveEntities(ctx.Source);
-                                var list = new List<CommandSource>(entities.Count);
+                                List<CommandSource> list = new List<CommandSource>(entities.Count);
                                 foreach (Entity e in entities) list.Add(ctx.Source.WithPositionAndRotationFromEntity(e));
                                 return list;
                             })))

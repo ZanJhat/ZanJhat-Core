@@ -247,7 +247,7 @@ namespace ZanJhat.Core
         {
             for (int i = 0; i < m_hudProgressItems.Count; i++)
             {
-                var (effect, fill) = m_hudProgressItems[i];
+                (Effect effect, ValueFillWidget fill) = m_hudProgressItems[i];
                 fill.Value = effect.RemainingProgress;
             }
         }

@@ -370,12 +370,12 @@ namespace ZanJhat.Core
             for (int i = startIdx; i < endIdx; i++)
             {
                 int cachedIndex = i - startIdx;
-                var cachedV = cachedBatch.TriangleVertices.Array[cachedIndex];
+                VertexPositionColor cachedV = cachedBatch.TriangleVertices.Array[cachedIndex];
 
                 // Chỉ xử lý các đỉnh Bevel thông qua Magic Alpha
                 if (cachedV.Color.A == 254)
                 {
-                    var v = batch.TriangleVertices.Array[i];
+                    VertexPositionColor v = batch.TriangleVertices.Array[i];
 
                     // Tính toán góc xoay từ tâm widget để tạo Gradient ôm vòng mượt mà
                     Vector2 localDir = v.Position.XY - globalCenter;
@@ -409,11 +409,11 @@ namespace ZanJhat.Core
             for (int i = startIdx; i < endIdx; i++)
             {
                 int cachedIndex = i - startIdx;
-                var cachedV = cachedBatch.TriangleVertices.Array[cachedIndex];
+                VertexPositionColorTexture cachedV = cachedBatch.TriangleVertices.Array[cachedIndex];
 
                 if (cachedV.Color.A == 254)
                 {
-                    var v = batch.TriangleVertices.Array[i];
+                    VertexPositionColorTexture v = batch.TriangleVertices.Array[i];
 
                     Vector2 localDir = v.Position.XY - globalCenter;
 

@@ -71,7 +71,7 @@ namespace ZanJhat.Core
                 {
                     try
                     {
-                        var registrar = (ICommandRegistrar)Activator.CreateInstance(type, nonPublic: true);
+                        ICommandRegistrar registrar = (ICommandRegistrar)Activator.CreateInstance(type, nonPublic: true);
                         registrar?.Register(Dispatcher);
                     }
                     catch (Exception ex)

@@ -39,7 +39,7 @@ namespace ZanJhat.Core
 
         public static ContextChain<TSource> TryFlatten(CommandContext<TSource> rootContext)
         {
-            var modifiers = new List<CommandContext<TSource>>();
+            List<CommandContext<TSource>> modifiers = new List<CommandContext<TSource>>();
             CommandContext<TSource> current = rootContext;
 
             while (true)
@@ -119,7 +119,7 @@ namespace ZanJhat.Core
             foreach (CommandContext<TSource> modifier in Modifiers)
             {
                 forkedMode |= modifier.IsForked;
-                var nextSources = new List<TSource>();
+                List<TSource> nextSources = new List<TSource>();
                 foreach (TSource sourceToRun in currentSources)
                 {
                     nextSources.AddRange(RunModifier(modifier, sourceToRun, resultConsumer, forkedMode));
@@ -148,7 +148,7 @@ namespace ZanJhat.Core
 
             if (m_nextStageCache == null)
             {
-                var remaining = new List<CommandContext<TSource>>(modifierCount - 1);
+                List<CommandContext<TSource>> remaining = new List<CommandContext<TSource>>(modifierCount - 1);
                 for (int i = 1; i < modifierCount; i++)
                     remaining.Add(Modifiers[i]);
                 m_nextStageCache = new ContextChain<TSource>(remaining, Executable);

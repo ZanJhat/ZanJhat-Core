@@ -39,7 +39,7 @@ namespace ZanJhat.Core
         /// </summary>
         public LiteralCommandNode<TSource> Register(LiteralArgumentBuilder<TSource> command)
         {
-            var build = (LiteralCommandNode<TSource>)command.Build();
+            LiteralCommandNode<TSource> build = (LiteralCommandNode<TSource>)command.Build();
             Root.AddChild(build);
             return Root.GetChild(build.Name) as LiteralCommandNode<TSource> ?? build;
         }
@@ -83,7 +83,7 @@ namespace ZanJhat.Core
 
         public ParseResults<TSource> Parse(BrigadierStringReader command, TSource source)
         {
-            var context = new CommandContextBuilder<TSource>(this, source, Root, command.Cursor);
+            CommandContextBuilder<TSource> context = new CommandContextBuilder<TSource>(this, source, Root, command.Cursor);
             return ParseNodes(Root, command, context);
         }
 
@@ -103,7 +103,7 @@ namespace ZanJhat.Core
                     continue;
 
                 CommandContextBuilder<TSource> context = contextSoFar.Copy();
-                var reader = new BrigadierStringReader(originalReader);
+                BrigadierStringReader reader = new BrigadierStringReader(originalReader);
 
                 try
                 {
@@ -134,7 +134,7 @@ namespace ZanJhat.Core
                     if (atEnd)
                     {
                         reader.SkipWhitespace();
-                        var redirectLeaf = new CommandContextBuilder<TSource>(this, source, child.Redirect, reader.Cursor);
+                        CommandContextBuilder<TSource> redirectLeaf = new CommandContextBuilder<TSource>(this, source, child.Redirect, reader.Cursor);
                         redirectLeaf.WithCommand(child.Redirect.Command);
                         context.WithChild(redirectLeaf);
                         if (potentials == null) potentials = new List<ParseResults<TSource>>(1);
@@ -148,7 +148,7 @@ namespace ZanJhat.Core
                     reader.Skip();
                     if (child.Redirect != null)
                     {
-                        var childContext = new CommandContextBuilder<TSource>(this, source, child.Redirect, reader.Cursor);
+                        CommandContextBuilder<TSource> childContext = new CommandContextBuilder<TSource>(this, source, child.Redirect, reader.Cursor);
                         ParseResults<TSource> parse = ParseNodes(child.Redirect, reader, childContext);
                         context.WithChild(parse.Context);
                         return new ParseResults<TSource>(context, parse.Reader, parse.Exceptions);
@@ -191,7 +191,7 @@ namespace ZanJhat.Core
 
         public string[] GetAllUsage(CommandNode<TSource> node, TSource source, bool restricted)
         {
-            var result = new List<string>();
+            List<string> result = new List<string>();
             GetAllUsage(node, source, result, string.Empty, restricted);
             return result.ToArray();
         }
@@ -220,7 +220,7 @@ namespace ZanJhat.Core
 
         public Dictionary<CommandNode<TSource>, string> GetSmartUsage(CommandNode<TSource> node, TSource source)
         {
-            var result = new Dictionary<CommandNode<TSource>, string>();
+            Dictionary<CommandNode<TSource>, string> result = new Dictionary<CommandNode<TSource>, string>();
             bool optional = node.Command != null;
             foreach (CommandNode<TSource> child in node.Children)
             {
@@ -258,7 +258,7 @@ namespace ZanJhat.Core
                 }
                 else if (children.Count > 1)
                 {
-                    var childUsage = new HashSet<string>();
+                    HashSet<string> childUsage = new HashSet<string>();
                     foreach (CommandNode<TSource> child in children)
                     {
                         string usage = GetSmartUsage(child, source, false, true);
@@ -294,7 +294,7 @@ namespace ZanJhat.Core
             int start = Math.Min(nodeBeforeCursor.StartPos, safeCursor);
 
             string truncatedInput = fullInput.Substring(0, safeCursor);
-            var list = new List<Suggestions>();
+            List<Suggestions> list = new List<Suggestions>();
             CommandContext<TSource> built = (nodeBeforeCursor.Context ?? context).Build(truncatedInput);
 
             foreach (CommandNode<TSource> node in parent.Children)
@@ -320,14 +320,14 @@ namespace ZanJhat.Core
 
         public IReadOnlyList<string> GetPath(CommandNode<TSource> target)
         {
-            var nodes = new List<List<CommandNode<TSource>>>();
+            List<List<CommandNode<TSource>>> nodes = new List<List<CommandNode<TSource>>>();
             AddPaths(Root, nodes, new List<CommandNode<TSource>>());
 
             foreach (List<CommandNode<TSource>> list in nodes)
             {
                 if (ReferenceEquals(list[list.Count - 1], target))
                 {
-                    var result = new List<string>(list.Count);
+                    List<string> result = new List<string>(list.Count);
                     foreach (CommandNode<TSource> n in list)
                     {
                         if (!ReferenceEquals(n, Root))
@@ -356,7 +356,7 @@ namespace ZanJhat.Core
 
         private void AddPaths(CommandNode<TSource> node, List<List<CommandNode<TSource>>> result, List<CommandNode<TSource>> parents)
         {
-            var current = new List<CommandNode<TSource>>(parents) { node };
+            List<CommandNode<TSource>> current = new List<CommandNode<TSource>>(parents) { node };
             result.Add(current);
 
             foreach (CommandNode<TSource> child in node.Children)

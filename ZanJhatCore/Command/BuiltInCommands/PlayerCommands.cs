@@ -25,7 +25,7 @@ namespace ZanJhat.Core
 
         private static void RegisterTeleport(CommandDispatcher<CommandSource> dispatcher)
         {
-            var tpNode = dispatcher.Register(
+            LiteralCommandNode<CommandSource> tpNode = dispatcher.Register(
                 Commands.Literal("tp", "Dịch chuyển người chơi hoặc thực thể tới tọa độ hoặc mục tiêu khác (chuẩn Minecraft).")
                     .Requires(s => s.HasPermission(2))
                     // /tp <x> <y> <z> [yaw] [pitch]
@@ -117,7 +117,7 @@ namespace ZanJhat.Core
 
         private static void RegisterPosition(CommandDispatcher<CommandSource> dispatcher)
         {
-            var posNode = dispatcher.Register(
+            LiteralCommandNode<CommandSource> posNode = dispatcher.Register(
                 Commands.Literal("pos", "Xem tọa độ hiện tại của nguồn hoặc mục tiêu.")
                     .Executes(ctx => ShowPos(ctx.Source, EntitySelector.Self))
                     .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
@@ -231,7 +231,7 @@ namespace ZanJhat.Core
 
         private static int DoEffectAdd(CommandSource source, EntitySelector selector, string effectName, double duration, int level)
         {
-            var entities = selector.ResolveEntities(source);
+            List<Entity> entities = selector.ResolveEntities(source);
             if (entities.Count == 0) throw new CommandException($"No target entity found for '{selector}'.");
 
             if (!EffectManager.IsRegistered(effectName))
@@ -259,7 +259,7 @@ namespace ZanJhat.Core
 
         private static int DoEffectClear(CommandSource source, EntitySelector selector, string effectName)
         {
-            var entities = selector.ResolveEntities(source);
+            List<Entity> entities = selector.ResolveEntities(source);
             if (entities.Count == 0) throw new CommandException($"No target entity found for '{selector}'.");
 
             int total = 0;
@@ -302,7 +302,7 @@ namespace ZanJhat.Core
 
         private static void RegisterDamageTool(CommandDispatcher<CommandSource> dispatcher)
         {
-            var datNode = dispatcher.Register(
+            LiteralCommandNode<CommandSource> datNode = dispatcher.Register(
                 Commands.Literal("dat", "Gây hỏng hoặc sửa chữa công cụ đang cầm trên tay.")
                     .Requires(s => s.HasPermission(2))
                     .Executes(ctx => DoDamageTool(ctx.Source, 1, repair: false))
@@ -352,7 +352,7 @@ namespace ZanJhat.Core
 
         private static void RegisterDevMode(CommandDispatcher<CommandSource> dispatcher)
         {
-            var dmNode = dispatcher.Register(
+            LiteralCommandNode<CommandSource> dmNode = dispatcher.Register(
                 Commands.Literal("dm", "Bật, tắt hoặc đảo trạng thái chế độ phát triển (DevMode).")
                     .Requires(s => s.HasPermission(2))
                     .Executes(ctx => SetDevMode(ctx.Source, !CoreSettingsManager.DevMode))

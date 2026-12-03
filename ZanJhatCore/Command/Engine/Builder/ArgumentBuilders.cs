@@ -94,7 +94,7 @@ namespace ZanJhat.Core
 
         public override CommandNode<TSource> Build()
         {
-            var result = new LiteralCommandNode<TSource>(
+            LiteralCommandNode<TSource> result = new LiteralCommandNode<TSource>(
                 Literal, Command, Requirement, RedirectTarget, RedirectModifier, Forks, Description);
             foreach (CommandNode<TSource> arg in Arguments)
                 result.AddChild(arg);
@@ -127,7 +127,7 @@ namespace ZanJhat.Core
 
         public override CommandNode<TSource> Build()
         {
-            var result = new ArgumentCommandNode<TSource, T>(
+            ArgumentCommandNode<TSource, T> result = new ArgumentCommandNode<TSource, T>(
                 Name, Type, Command, Requirement, RedirectTarget, RedirectModifier, Forks, SuggestionsProvider, Description);
             foreach (CommandNode<TSource> arg in Arguments)
                 result.AddChild(arg);

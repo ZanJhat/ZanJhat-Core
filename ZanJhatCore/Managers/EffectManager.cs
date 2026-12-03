@@ -110,7 +110,7 @@ namespace ZanJhat.Core
                 {
                     try
                     {
-                        var registrar = (IEffectRegistrar)Activator.CreateInstance(type, nonPublic: true);
+                        IEffectRegistrar registrar = (IEffectRegistrar)Activator.CreateInstance(type, nonPublic: true);
                         registrar?.Register();
                     }
                     catch (Exception ex)

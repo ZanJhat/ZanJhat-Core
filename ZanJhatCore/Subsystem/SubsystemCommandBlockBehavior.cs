@@ -230,7 +230,7 @@ namespace ZanJhat.Core
                 return;
 
             CommandBlock.Type blockType = CommandBlock.GetBlockType(Terrain.ExtractData(value));
-            var data = new CommandBlockData
+            CommandBlockData data = new CommandBlockData
             {
                 Point = point,
                 AlwaysActive = blockType == CommandBlock.Type.Chain,
@@ -740,7 +740,7 @@ namespace ZanJhat.Core
 
                 Point3 point = entry.GetValue<Point3>("Point");
                 MovingBlock movingBlock = MovingBlock.LoadFromValuesDictionary(Project, entry);
-                var data = new CommandBlockData
+                CommandBlockData data = new CommandBlockData
                 {
                     Point = point,
                     MovingBlock = movingBlock,

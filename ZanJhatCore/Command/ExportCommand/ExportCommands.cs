@@ -46,7 +46,7 @@ namespace ZanJhat.Core
             if (source.Project == null) throw new CommandException("No active world project found.");
             SubsystemFurnitureBlockBehavior furniture = source.Project.FindSubsystem<SubsystemFurnitureBlockBehavior>(true);
 
-            var designs = new List<FurnitureDesign>();
+            List<FurnitureDesign> designs = new List<FurnitureDesign>();
             foreach (FurnitureDesign d in furniture.m_furnitureDesigns)
             {
                 if (d != null && d.FurnitureSet == null)

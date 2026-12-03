@@ -188,7 +188,7 @@ namespace ZanJhat.Core
 
         public string ReadStringUntil(char terminator)
         {
-            var result = new StringBuilder();
+            StringBuilder result = new StringBuilder();
             bool escaped = false;
 
             while (CanRead())

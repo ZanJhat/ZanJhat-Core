@@ -215,7 +215,7 @@ namespace ZanJhat.Core
 
         private static string Escape(string input)
         {
-            var sb = new System.Text.StringBuilder(input.Length + 2);
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(input.Length + 2);
             sb.Append('"');
             foreach (char c in input)
             {

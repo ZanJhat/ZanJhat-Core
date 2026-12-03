@@ -12,7 +12,7 @@ namespace ZanJhat.Core
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
-            var invNode = dispatcher.Register(
+            LiteralCommandNode<CommandSource> invNode = dispatcher.Register(
                 Commands.Literal("inv", "Quản lý túi đồ của người chơi.")
                     .Requires(s => s.HasPermission(2))
                     .Then(Commands.Literal("give")

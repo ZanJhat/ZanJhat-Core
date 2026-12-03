@@ -75,7 +75,7 @@ namespace ZanJhat.Core
             StackPanelWidget currentRow = CreateHorizontalRow(parent);
             float currentRowWidth = 0f;
 
-            var pendingText = new StringBuilder();
+            StringBuilder pendingText = new StringBuilder();
             Color pendingColor = defaultColor;
 
             void FlushPendingText()
@@ -208,8 +208,8 @@ namespace ZanJhat.Core
 
         private static List<RichSegment> ParseSegments(string text, Color defaultColor)
         {
-            var segments = new List<RichSegment>();
-            var colorStack = new Stack<Color>();
+            List<RichSegment> segments = new List<RichSegment>();
+            Stack<Color> colorStack = new Stack<Color>();
             colorStack.Push(defaultColor);
 
             int lastProcessedIndex = 0;
@@ -277,11 +277,11 @@ namespace ZanJhat.Core
 
         private static List<string> SplitIntoWrapTokens(string text)
         {
-            var tokens = new List<string>();
+            List<string> tokens = new List<string>();
             if (string.IsNullOrEmpty(text))
                 return tokens;
 
-            var current = new StringBuilder();
+            StringBuilder current = new StringBuilder();
             bool inWhitespace = char.IsWhiteSpace(text[0]);
 
             for (int i = 0; i < text.Length; i++)
@@ -342,7 +342,7 @@ namespace ZanJhat.Core
 
         private static StackPanelWidget CreateHorizontalRow(ContainerWidget parent)
         {
-            var row = new StackPanelWidget
+            StackPanelWidget row = new StackPanelWidget
             {
                 Direction = LayoutDirection.Horizontal,
                 HorizontalAlignment = WidgetAlignment.Near,

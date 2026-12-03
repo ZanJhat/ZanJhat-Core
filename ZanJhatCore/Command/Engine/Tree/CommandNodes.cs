@@ -53,7 +53,7 @@ namespace ZanJhat.Core
         }
 
         public CommandNode<TSource> GetChild(string name) =>
-            m_children.TryGetValue(name, out var node) ? node : null;
+            m_children.TryGetValue(name, out CommandNode<TSource> node) ? node : null;
 
         public bool CanUse(TSource source) => Requirement(source);
 
@@ -86,7 +86,7 @@ namespace ZanJhat.Core
 
         public void FindAmbiguities(AmbiguityConsumer<TSource> consumer)
         {
-            var matches = new HashSet<string>();
+            HashSet<string> matches = new HashSet<string>();
             foreach (CommandNode<TSource> child in m_children.Values)
             {
                 foreach (CommandNode<TSource> sibling in m_children.Values)
@@ -272,7 +272,7 @@ namespace ZanJhat.Core
         {
             int start = reader.Cursor;
             T result = Type.Parse(reader, contextBuilder.Source);
-            var parsed = new ParsedArgument<TSource, T>(start, reader.Cursor, result);
+            ParsedArgument<TSource, T> parsed = new ParsedArgument<TSource, T>(start, reader.Cursor, result);
             contextBuilder.WithArgument(ArgumentName, result);
             contextBuilder.WithNode(this, parsed.Range);
         }
@@ -290,7 +290,7 @@ namespace ZanJhat.Core
         {
             try
             {
-                var reader = new BrigadierStringReader(input);
+                BrigadierStringReader reader = new BrigadierStringReader(input);
                 Type.Parse(reader);
                 return !reader.CanRead() || char.IsWhiteSpace(reader.Peek());
             }

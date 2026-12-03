@@ -110,13 +110,13 @@ namespace ZanJhat.Core
 
         public static Suggestions Merge(string command, IEnumerable<Suggestions> input)
         {
-            var list = input?.Where(s => s != null && !s.IsEmpty).ToList();
+            List<Suggestions> list = input?.Where(s => s != null && !s.IsEmpty).ToList();
             if (list == null || list.Count == 0)
                 return Empty;
             if (list.Count == 1)
                 return list[0];
 
-            var texts = new HashSet<Suggestion>();
+            HashSet<Suggestion> texts = new HashSet<Suggestion>();
             foreach (Suggestions s in list)
             {
                 foreach (Suggestion item in s.List)
@@ -127,7 +127,7 @@ namespace ZanJhat.Core
 
         public static Suggestions Create(string command, IEnumerable<Suggestion> suggestions)
         {
-            var raw = suggestions?.ToList();
+            List<Suggestion> raw = suggestions?.ToList();
             if (raw == null || raw.Count == 0)
                 return Empty;
 
@@ -139,12 +139,12 @@ namespace ZanJhat.Core
                 end = Math.Max(s.Range.End, end);
             }
 
-            var range = new StringRange(start, end);
-            var expanded = new HashSet<Suggestion>();
+            StringRange range = new StringRange(start, end);
+            HashSet<Suggestion> expanded = new HashSet<Suggestion>();
             foreach (Suggestion s in raw)
                 expanded.Add(s.Expand(command, range));
 
-            var sorted = expanded.ToList();
+            List<Suggestion> sorted = expanded.ToList();
             sorted.Sort((a, b) =>
             {
                 bool aInt = a is IntegerSuggestion;

@@ -77,35 +77,35 @@ namespace ZanJhat.Core
             // MẶT TRƯỚC (Front: hướng -Z)
             if (m_textures[0] != null)
             {
-                var batch = m_primitivesRenderer3D.TexturedBatch(m_textures[0], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
+                TexturedBatch3D batch = m_primitivesRenderer3D.TexturedBatch(m_textures[0], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
                 batch.QueueQuad(p010, p110, p100, p000, uvTL, uvTR, uvBR, uvBL, color);
             }
 
             // MẶT SAU (Back: hướng +Z)
             if (m_textures[1] != null)
             {
-                var batch = m_primitivesRenderer3D.TexturedBatch(m_textures[1], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
+                TexturedBatch3D batch = m_primitivesRenderer3D.TexturedBatch(m_textures[1], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
                 batch.QueueQuad(p111, p011, p001, p101, uvTL, uvTR, uvBR, uvBL, color);
             }
 
             // MẶT TRÁI (Left: hướng -X)
             if (m_textures[2] != null)
             {
-                var batch = m_primitivesRenderer3D.TexturedBatch(m_textures[2], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
+                TexturedBatch3D batch = m_primitivesRenderer3D.TexturedBatch(m_textures[2], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
                 batch.QueueQuad(p011, p010, p000, p001, uvTL, uvTR, uvBR, uvBL, color);
             }
 
             // MẶT PHẢI (Right: hướng +X)
             if (m_textures[3] != null)
             {
-                var batch = m_primitivesRenderer3D.TexturedBatch(m_textures[3], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
+                TexturedBatch3D batch = m_primitivesRenderer3D.TexturedBatch(m_textures[3], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
                 batch.QueueQuad(p110, p111, p101, p100, uvTL, uvTR, uvBR, uvBL, color);
             }
 
             // MẶT TRÊN (Top: hướng +Y)
             if (m_textures[4] != null)
             {
-                var batch = m_primitivesRenderer3D.TexturedBatch(m_textures[4], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
+                TexturedBatch3D batch = m_primitivesRenderer3D.TexturedBatch(m_textures[4], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
                 // Lưu ý: Nếu mặt trên bị xoay ngược, bạn cần xoay lại tọa độ UV ở dòng này
                 batch.QueueQuad(p011, p111, p110, p010, uvTL, uvTR, uvBR, uvBL, color);
             }
@@ -113,7 +113,7 @@ namespace ZanJhat.Core
             // MẶT DƯỚI (Bottom: hướng -Y)
             if (m_textures[5] != null)
             {
-                var batch = m_primitivesRenderer3D.TexturedBatch(m_textures[5], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
+                TexturedBatch3D batch = m_primitivesRenderer3D.TexturedBatch(m_textures[5], false, 0, DepthStencilState.None, RasterizerState.CullNone, BlendState.Opaque, SamplerState.LinearClamp);
                 batch.QueueQuad(p000, p100, p101, p001, uvTL, uvTR, uvBR, uvBL, color);
             }
 

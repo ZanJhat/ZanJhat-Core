@@ -161,7 +161,7 @@ namespace ZanJhat.Core
 
         public IReadOnlyDictionary<string, string> BuildEffectiveVariables(CommandSource source)
         {
-            var vars = new Dictionary<string, string>(EnvironmentVariables, StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> vars = new Dictionary<string, string>(EnvironmentVariables, StringComparer.OrdinalIgnoreCase);
 
             if (source != null)
             {
@@ -231,8 +231,8 @@ namespace ZanJhat.Core
             bool previousSucceeded = true;
             int totalSuccessCount = 0;
             int lastExitCode = 0;
-            var outputs = new List<string>();
-            var errors = new List<string>();
+            List<string> outputs = new List<string>();
+            List<string> errors = new List<string>();
 
             bool useBlockConsole = effectiveSource.SourceType == CommandSourceType.CommandBlock || effectiveSource.Silent;
 

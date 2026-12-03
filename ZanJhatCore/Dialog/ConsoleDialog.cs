@@ -160,7 +160,7 @@ namespace ZanJhat.Core
             // Kiểm tra nhấn vào các nút gợi ý
             for (int i = 0; i < m_suggestionButtons.Count; i++)
             {
-                var item = m_suggestionButtons[i];
+                (BevelledButtonWidget Button, string ReplacementLine, int NewCaret) item = m_suggestionButtons[i];
                 if (item.Button.IsClicked)
                 {
                     ApplySuggestion(item.ReplacementLine, item.NewCaret);
@@ -340,7 +340,7 @@ namespace ZanJhat.Core
                 int newCaret = prefix.Length + suggestion.Range.Start + display.Length + (addSpace ? 1 : 0);
                 m_currentSuggestions.Add((display, applied, newCaret));
 
-                var chipButton = new BevelledButtonWidget
+                BevelledButtonWidget chipButton = new BevelledButtonWidget
                 {
                     Text = display,
                     FontScale = 0.72f,
@@ -362,7 +362,7 @@ namespace ZanJhat.Core
             if (sub == null)
                 return;
 
-            var sb = new StringBuilder();
+            StringBuilder sb = new StringBuilder();
             foreach (MessageLogEntry entry in sub.m_logs)
             {
                 string sender = string.IsNullOrEmpty(entry.Sender) ? string.Empty : $"{entry.Sender}: ";
@@ -431,7 +431,7 @@ namespace ZanJhat.Core
             }
             else
             {
-                var label = new LabelWidget
+                LabelWidget label = new LabelWidget
                 {
                     Color = defaultColor,
                     FontScale = 0.85f,
