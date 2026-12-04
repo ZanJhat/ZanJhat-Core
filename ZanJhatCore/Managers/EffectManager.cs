@@ -7,19 +7,12 @@ using Game;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Interface tự động đăng ký hiệu ứng cho các mod phụ thuộc.
-    /// Khi <see cref="EffectManager.Initialize" /> quét <c>ModsManager.Dlls</c>,
-    /// mọi lớp triển khai <see cref="IEffectRegistrar" /> sẽ tự động được gọi <see cref="Register" />.
-    /// </summary>
+    // Mod phụ thuộc triển khai interface này để tự động đăng ký Effect khi EffectManager.Initialize() quét ModsManager.Dlls.
     public interface IEffectRegistrar
     {
         void Register();
     }
 
-    /// <summary>
-    /// Mô tả đăng ký một loại hiệu ứng trong <see cref="EffectManager" />.
-    /// </summary>
     public sealed class EffectDescriptor
     {
         public string Id { get; }
@@ -34,11 +27,9 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Bộ đăng ký trung tâm cho toàn bộ hệ thống Effect của ZanJhat Core và các mod phụ thuộc.
-    /// Hỗ trợ tự động quét <see cref="IEffectRegistrar" />, truyền tham số cấp độ/stack,
-    /// alias tra cứu không phân biệt hoa thường, và gom nhóm <c>DrawOrders</c> ổn định cho <c>SubsystemDrawing</c>.
-    /// </summary>
+    // Registry trung tâm cho Effect của ZanJhatCore và các mod phụ thuộc.
+    // IMPORTANT: Effect có vẽ 3D phải khai báo trước DrawOrders tại đây (trước khi Entity spawn)
+    // vì SubsystemDrawing chỉ đọc ComponentEffect.DrawOrders một lần lúc khởi tạo Entity.
     public static class EffectManager
     {
         private static readonly Dictionary<string, EffectDescriptor> m_descriptors =
@@ -48,9 +39,6 @@ namespace ZanJhat.Core
         private static int[] m_cachedDrawOrders = Array.Empty<int>();
         private static bool m_initialized;
 
-        /// <summary>
-        /// Danh sách DrawOrders đã đăng ký từ mọi loại Effect (ổn định, không cấp phát bộ nhớ mỗi frame).
-        /// </summary>
         public static int[] RegisteredDrawOrders => m_cachedDrawOrders;
 
         public static void Initialize()
@@ -60,14 +48,12 @@ namespace ZanJhat.Core
 
             m_initialized = true;
 
-            // 1. Đăng ký các hiệu ứng tích hợp sẵn (bao gồm cả StunEffect)
             Register("Sickness", (owner, duration, _) => new SicknessEffect(owner, duration));
             Register("Flu", (owner, duration, _) => new FluEffect(owner, duration));
             Register("On Fire", (owner, duration, _) => new OnFireEffect(owner, duration));
             Register("Stun", (owner, duration, _) => new StunEffect(owner, duration));
             Register("Glowing", (owner, duration, _) => new GlowingEffect(owner, duration), drawOrders: new[] { OutlineRenderer.QueueDrawOrder, OutlineRenderer.FlushDrawOrder });
 
-            // 2. Tự động quét IEffectRegistrar trong ZanJhatCore và mọi mod phụ thuộc trong ModsManager.Dlls
             RegisterAssembly(typeof(EffectManager).Assembly);
             if (ModsManager.Dlls != null)
             {
@@ -121,10 +107,6 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>
-        /// Đăng ký hiệu ứng mở rộng hỗ trợ cấp độ/stack (<c>levelOrStack</c>) và khai báo trước <c>drawOrders</c>
-        /// để <c>SubsystemDrawing</c> luôn gọi <c>Draw</c> chính xác ngay cả khi hiệu ứng được thêm sau khi sinh thực thể.
-        /// </summary>
         public static void Register(
             string effectId,
             Func<ComponentEffect, double, int, Effect> factory,
@@ -148,7 +130,6 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>Đăng ký bổ sung DrawOrder cho hiệu ứng có vẽ 3D.</summary>
         public static void RegisterDrawOrders(params int[] drawOrders)
         {
             if (drawOrders == null || drawOrders.Length == 0)

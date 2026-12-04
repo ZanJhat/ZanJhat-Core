@@ -6,9 +6,6 @@ using System.Linq;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Khoảng chỉ số [Start, End] trên chuỗi dòng lệnh (<c>StringRange</c>).
-    /// </summary>
     public readonly struct StringRange : IEquatable<StringRange>
     {
         public int Start { get; }
@@ -79,9 +76,6 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Ngữ cảnh thực thi của một nhánh lệnh trong Mojang Brigadier 1.3.11 (<c>CommandContext&lt;S&gt;</c>).
-    /// </summary>
     public sealed class CommandContext<TSource>
     {
         public TSource Source { get; }
@@ -159,9 +153,6 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Bộ dựng ngữ cảnh trong quá trình phân tích cú pháp (<c>CommandContextBuilder&lt;S&gt;</c>).
-    /// </summary>
     public sealed class CommandContextBuilder<TSource>
     {
         private readonly Dictionary<string, object> m_arguments = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
@@ -296,9 +287,6 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Kết quả phân tích cú pháp từ <see cref="CommandDispatcher{TSource}.Parse(string, TSource)" />.
-    /// </summary>
     public sealed class ParseResults<TSource>
     {
         public CommandContextBuilder<TSource> Context { get; }

@@ -9,9 +9,6 @@ namespace ZanJhat.Core
 {
     public delegate Task<Suggestions> SuggestionProvider<TSource>(CommandContext<TSource> context, SuggestionsBuilder builder);
 
-    /// <summary>
-    /// Một mục gợi ý tự động hoàn thành của Brigadier (<c>Suggestion</c>).
-    /// </summary>
     public class Suggestion : IComparable<Suggestion>
     {
         public StringRange Range { get; }
@@ -66,9 +63,6 @@ namespace ZanJhat.Core
         public override string ToString() => $"Suggestion(range={Range}, text='{Text}')";
     }
 
-    /// <summary>
-    /// Gợi ý số nguyên (<c>IntegerSuggestion</c>), đảm bảo thứ tự bắc cầu ổn định (fix Issue #154).
-    /// </summary>
     public sealed class IntegerSuggestion : Suggestion
     {
         public int Value { get; }
@@ -89,9 +83,6 @@ namespace ZanJhat.Core
         public override int CompareToIgnoreCase(Suggestion other) => CompareTo(other);
     }
 
-    /// <summary>
-    /// Tập hợp kết quả gợi ý (<c>Suggestions</c>).
-    /// </summary>
     public sealed class Suggestions
     {
         public static readonly Suggestions Empty = new Suggestions(StringRange.At(0), Array.Empty<Suggestion>());
@@ -157,9 +148,6 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Bộ dựng danh sách gợi ý (<c>SuggestionsBuilder</c>).
-    /// </summary>
     public sealed class SuggestionsBuilder
     {
         private readonly List<Suggestion> m_result = new List<Suggestion>();

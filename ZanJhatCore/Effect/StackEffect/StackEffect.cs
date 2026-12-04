@@ -40,7 +40,6 @@ namespace ZanJhat.Core
         {
             if (ReduceStackOnExpire && CurrentStack > 1)
             {
-                // Nếu không có thời gian duy trì stack => xóa luôn effect
                 if (StackDuration <= 0.0)
                     return true;
 

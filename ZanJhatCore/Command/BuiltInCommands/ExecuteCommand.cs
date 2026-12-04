@@ -6,10 +6,7 @@ using GameEntitySystem;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Lệnh <c>/execute</c> chuẩn Minecraft xây dựng trên Mojang Brigadier 1.3.11 (<c>Redirect</c>, <c>Fork</c>, <c>ContextChain</c>).
-    /// Hỗ trợ: <c>as</c>, <c>at</c>, <c>positioned</c>, <c>rotated</c>, <c>if/unless entity</c>, <c>if/unless block</c>, <c>run</c>.
-    /// </summary>
+    // /execute dùng Redirect/Fork trên cùng nút gốc để xâu chuỗi modifier (as/at/positioned/rotated/if/unless) trước nhánh run.
     public sealed class ExecuteCommand : ICommandRegistrar
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)

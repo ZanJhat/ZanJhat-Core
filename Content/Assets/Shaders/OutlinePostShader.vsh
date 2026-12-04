@@ -4,7 +4,6 @@
 // <Semantic Name='COLOR' Attribute='a_color' />
 // <Semantic Name='TEXCOORD' Attribute='a_texcoord' />
 
-// Vertex shader vẽ quad toàn màn hình cho hậu kỳ Outline
 attribute vec3 a_position;
 attribute vec4 a_color;
 attribute vec2 a_texcoord;

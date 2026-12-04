@@ -6,10 +6,6 @@ using Game;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Shader Pass 1 (Silhouette): vẽ hình bóng phẳng của model lên <see cref="RenderTarget2D" /> ẩn
-    /// (cắt alpha theo texture để giữ nguyên hình dáng sắc nét).
-    /// </summary>
     public class OutlineShader : Shader
     {
         public ShaderParameter m_worldViewProjectionMatrixParameter;
@@ -47,9 +43,6 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Shader hậu kỳ thực hiện 3 bước tách viền Sobel, làm mờ Box Blur 2 chiều và phủ kết quả lên màn hình chính.
-    /// </summary>
     public class OutlinePostShader : Shader
     {
         public ShaderParameter m_textureParameter;
@@ -82,19 +75,15 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Bộ dựng viền phát sáng gom lô (batched) theo phong cách Survivalcraft 2 API:
-    /// - Giai đoạn gom (<see cref="QueueModels" />): mọi thực thể đang phát sáng đăng ký model và màu viền.
-    /// - Giai đoạn kết xuất (<see cref="Flush" />): vẽ tất cả silhouette trong 1 lượt duy nhất lên <c>RenderTarget2D</c>
-    ///   ẩn (không đụng Depth Buffer scene chính -> xuyên tường tự nhiên), sau đó chỉ chạy 1 lần Sobel + Box Blur 2 chiều + Blit
-    ///   cho toàn khung hình (tối ưu hiệu năng GPU trên Android khi có nhiều thực thể phát sáng cùng lúc).
-    /// </summary>
+    // Pipeline vẽ viền phát sáng gom lô (batched) cho GlowingEffect / ComponentEffect:
+    // 1) QueueModels() gom toàn bộ model đang phát sáng trong frame.
+    // 2) Flush() chạy 5 pass trên RenderTarget2D ẩn (không đụng Depth Buffer scene chính -> viền xuyên tường):
+    //    Pass 1 (OutlineShader): silhouette -> Pass 2..5 (OutlinePostShader u_mode 0/1/2): tách biên 1px -> blur ngang/dọc -> blit.
     public static class OutlineRenderer
     {
         public const int QueueDrawOrder = 1999;
         public const int FlushDrawOrder = 2000;
 
-        /// <summary>Hệ số nhân độ dày viền (tự co giãn theo độ phân giải màn hình 720p chuẩn).</summary>
         public static float ThicknessScale { get; set; } = 1f;
 
         private readonly struct OutlineDrawItem
@@ -162,7 +151,6 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>Đưa danh sách model của một thực thể vào hàng đợi vẽ viền cho khung hình hiện tại.</summary>
         public static void QueueModels(IReadOnlyList<ComponentModel> models, Color glowColor)
         {
             if (models == null || models.Count == 0)
@@ -178,7 +166,6 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>Kết xuất toàn bộ hàng đợi viền trong một lượt hậu kỳ duy nhất cho <paramref name="camera" />.</summary>
         public static void Flush(Camera camera)
         {
             if (s_drawQueue.Count == 0 || camera == null)
@@ -213,7 +200,6 @@ namespace ZanJhat.Core
 
             try
             {
-                // --- PASS 1: Vẽ Silhouette cho toàn bộ thực thể trong hàng đợi ---
                 Display.RenderTarget = s_outlineTarget;
                 Display.Viewport = rtViewport;
                 Display.Clear(Color.Transparent);
@@ -247,7 +233,6 @@ namespace ZanJhat.Core
                     }
                 }
 
-                // --- PASS 2: Tách biên Sobel 4 hướng ---
                 Display.RenderTarget = s_swapTarget;
                 Display.Viewport = rtViewport;
                 Display.Clear(Color.Transparent);
@@ -255,21 +240,18 @@ namespace ZanJhat.Core
                 s_postShader.SetPass(s_outlineTarget, texelSize, Vector2.Zero, 0f, SamplerState.PointClamp);
                 DrawFullscreenQuad();
 
-                // --- PASS 3: Box Blur ngang ---
                 Display.RenderTarget = s_outlineTarget;
                 Display.Viewport = rtViewport;
                 Display.Clear(Color.Transparent);
                 s_postShader.SetPass(s_swapTarget, texelSize, new Vector2(1f, 0f), 1f, SamplerState.LinearClamp);
                 DrawFullscreenQuad();
 
-                // --- PASS 4: Box Blur dọc ---
                 Display.RenderTarget = s_swapTarget;
                 Display.Viewport = rtViewport;
                 Display.Clear(Color.Transparent);
                 s_postShader.SetPass(s_outlineTarget, texelSize, new Vector2(0f, 1f), 1f, SamplerState.LinearClamp);
                 DrawFullscreenQuad();
 
-                // --- PASS 5: Phủ viền phát sáng lên màn hình chính ---
                 Display.RenderTarget = savedTarget;
                 Display.Viewport = savedViewport;
                 Display.ScissorRectangle = savedScissor;

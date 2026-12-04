@@ -13,9 +13,6 @@ namespace ZanJhat.Core
         Entity = 3
     }
 
-    /// <summary>
-    /// Kết quả thực thi chi tiết dành cho Command Block (Impulse / Chain / Repeat) và các hệ thống gọi lệnh tự động.
-    /// </summary>
     public sealed class CommandExecutionResult
     {
         public bool Success { get; }
@@ -40,9 +37,6 @@ namespace ZanJhat.Core
             new CommandExecutionResult(false, 0, exitCode == 0 ? 1 : exitCode, lastOutput, errorOutput);
     }
 
-    /// <summary>
-    /// Ngữ cảnh nguồn thực thi lệnh tương đương <c>CommandSourceStack</c> của Minecraft / Brigadier.
-    /// </summary>
     public sealed class CommandSource
     {
         public CommandSourceType SourceType { get; }
@@ -185,20 +179,12 @@ namespace ZanJhat.Core
         public void NotifyResult(CommandExecutionResult result) => ResultCallback?.Invoke(result);
     }
 
-    /// <summary>
-    /// Interface tự động đăng ký lệnh Brigadier cho các mod phụ thuộc.
-    /// Khi <see cref="CommandManager.RegisterAssembly" /> quét <c>ModsManager.Dlls</c>,
-    /// mọi lớp không trừu tượng triển khai <see cref="ICommandRegistrar" /> sẽ tự động được gọi <see cref="Register" />.
-    /// </summary>
+    // Mod phụ thuộc triển khai interface này để tự động đăng ký lệnh khi CommandManager quét ModsManager.Dlls.
     public interface ICommandRegistrar
     {
         void Register(CommandDispatcher<CommandSource> dispatcher);
     }
 
-    /// <summary>
-    /// Lớp tiện ích tương đương <c>net.minecraft.commands.Commands</c> giúp tạo nhánh Brigadier ngắn gọn
-    /// mà không cần lặp lại kiểu generic <c>&lt;CommandSource&gt;</c> (giải quyết Issue #112 / #35).
-    /// </summary>
     public static class Commands
     {
         public static LiteralArgumentBuilder<CommandSource> Literal(string name, string description = null)
@@ -217,9 +203,6 @@ namespace ZanJhat.Core
             return builder;
         }
 
-        /// <summary>
-        /// Đăng ký alias chuyển hướng tới một nút lệnh đã đăng ký (hỗ trợ cả lệnh có và không có tham số).
-        /// </summary>
         public static LiteralCommandNode<CommandSource> RegisterAlias(
             CommandDispatcher<CommandSource> dispatcher,
             string aliasName,

@@ -4,10 +4,6 @@ using System.Linq;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Lệnh <c>/help [command]</c> đọc trực tiếp cú pháp từ cây lệnh Mojang Brigadier 1.3.11
-    /// thông qua <see cref="CommandDispatcher{TSource}.GetSmartUsage" /> và <see cref="CommandDispatcher{TSource}.GetAllUsage" />.
-    /// </summary>
     public sealed class HelpCommand : ICommandRegistrar
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)

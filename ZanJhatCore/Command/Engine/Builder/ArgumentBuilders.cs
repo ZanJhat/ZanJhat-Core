@@ -5,9 +5,6 @@ using System.Linq;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Lớp dựng nút lệnh cơ sở (<c>ArgumentBuilder&lt;S, T&gt;</c> của Brigadier 1.3.11).
-    /// </summary>
     public abstract class ArgumentBuilder<TSource, TBuilder>
         where TBuilder : ArgumentBuilder<TSource, TBuilder>
     {

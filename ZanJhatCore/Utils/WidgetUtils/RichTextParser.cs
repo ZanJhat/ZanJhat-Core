@@ -13,8 +13,7 @@ namespace ZanJhat.Core
     {
         public const string TypeName = "RichTextParser";
 
-        // Chỉ khớp với các thẻ hợp lệ của RichTextParser: <color=...>, </color>, <icon=...>
-        // Nhờ đó các chuỗi như <x>, <y>, <z>, <command>, <value> không bị nuốt mất.
+        // IMPORTANT: Whitelist đúng <color=...>, </color>, <icon=...> để không nuốt cú pháp tham số lệnh như <x>, <y>, <z>.
         private static readonly Regex TagRegex = new Regex(
             @"<(/?color(?:=[^>]*)?|icon=[^>]*)>",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -32,14 +31,7 @@ namespace ZanJhat.Core
             public Color Color;
         }
 
-        /// <summary>
-        /// Phân tích chuỗi RichText và thêm các Widget vào một <see cref="StackPanelWidget" />.
-        /// Cú pháp hỗ trợ:
-        /// - Đổi màu: <c>&lt;color=R,G,B[,A]&gt;</c>
-        /// - Trả về màu trước đó: <c>&lt;/color&gt;</c>
-        /// - Chèn Icon: <c>&lt;icon=Đường/Dẫn/Ảnh&gt;</c>
-        /// Khi <paramref name="wordWrap" /> = <c>true</c>, văn bản và icon sẽ tự động xuống dòng khi vượt quá <paramref name="maxWidth" />.
-        /// </summary>
+        // Parse thẻ <color=R,G,B[,A]>, </color>, <icon=Path> thành widget con; khi wordWrap=true sẽ tách sang các Horizontal Row và bảo toàn màu đang mở.
         public static void PopulateRichText(
             StackPanelWidget parent,
             string text,
@@ -67,7 +59,6 @@ namespace ZanJhat.Core
                 return;
             }
 
-            // Chế độ WordWrap: Xếp các dòng ngang (Horizontal Row) bên trong StackPanel dọc (Vertical)
             parent.Direction = LayoutDirection.Vertical;
             parent.HorizontalAlignment = WidgetAlignment.Near;
 
@@ -109,7 +100,6 @@ namespace ZanJhat.Core
                     continue;
                 }
 
-                // Nếu đổi màu so với đoạn text đang gom trên cùng dòng thì flush đoạn màu cũ trước
                 if (pendingText.Length > 0 && pendingColor != seg.Color)
                 {
                     FlushPendingText();
@@ -136,7 +126,6 @@ namespace ZanJhat.Core
                     {
                         float tokenWidth = MeasureTextWidth(token, fontScale);
 
-                        // Nếu dòng hiện tại đã có nội dung và thêm token này bị tràn -> xuống dòng mới
                         if (currentRowWidth > 0f && currentRowWidth + tokenWidth > effectiveMaxWidth)
                         {
                             StartNewRow();
@@ -289,7 +278,6 @@ namespace ZanJhat.Core
                 char c = text[i];
                 bool isWs = char.IsWhiteSpace(c);
 
-                // Giữ khoảng trắng đi liền phía trước hoặc tách theo ranh giới từ
                 if (isWs != inWhitespace && isWs)
                 {
                     tokens.Add(current.ToString());
@@ -298,7 +286,6 @@ namespace ZanJhat.Core
                 }
                 else if (!isWs && inWhitespace && current.Length > 0)
                 {
-                    // Gộp khoảng trắng dẫn đầu vào từ ngay sau nó nếu đang ở đầu dòng, hoặc tách riêng
                     tokens.Add(current.ToString());
                     current.Clear();
                     inWhitespace = false;
@@ -334,7 +321,7 @@ namespace ZanJhat.Core
             }
             catch
             {
-                // Fallback ước lượng nếu font chưa sẵn sàng
+                // Fallback ước lượng độ rộng ký tự khi BitmapFont chưa sẵn sàng
             }
 
             return text.Length * 9f * fontScale;

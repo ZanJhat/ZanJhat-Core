@@ -67,6 +67,7 @@ namespace ZanJhat.Core
             m_texture = ContentManager.Get<Texture2D>("Textures/CoreTextures");
         }
 
+        // Bit layout dùng chung với SubsystemCommandBlockBehavior và EditCommandBlockDialog:
         // Bit 0..2: Direction (0..5), Bit 3..4: Type (0..2), Bit 5: Conditional
         public static int GetDirection(int data) => data & 7;
         public static int SetDirection(int data, int direction) => (data & -8) | (direction & 7);
@@ -302,7 +303,8 @@ namespace ZanJhat.Core
                 }
             }
 
-            // OpaqueSubsetsByFace[4] và [5] dùng chung Subsets[4], cần duyệt từng cụm 4 đỉnh theo tọa độ Y
+            // NOTE: Trong SC2 TerrainGeometry, mặt +Y (4) và -Y (5) dùng chung OpaqueSubsetsByFace[4];
+            // phải tách từng quad 4 đỉnh theo tọa độ Y để xoay UV đúng hướng mũi tên.
             DynamicArray<TerrainVertex> topBottomVerts = subsets[4].Vertices;
             for (int offset = startCounts[4]; offset + 3 < topBottomVerts.Count; offset += 4)
             {

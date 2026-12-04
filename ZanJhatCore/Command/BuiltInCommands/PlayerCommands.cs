@@ -7,10 +7,6 @@ using GameEntitySystem;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Nhóm lệnh người chơi & thực thể thuần Mojang Brigadier 1.3.11:
-    /// <c>/teleport</c> (alias <c>/tp</c>), <c>/pos</c>, <c>/heal</c>, <c>/effect</c>, <c>/damagetool</c>, <c>/devmode</c>.
-    /// </summary>
     public sealed class PlayerCommands : ICommandRegistrar
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)

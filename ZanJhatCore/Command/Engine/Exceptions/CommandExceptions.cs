@@ -201,9 +201,6 @@ namespace ZanJhat.Core
         public DynamicCommandExceptionType DispatcherParseException() => s_dispatcherParseException;
     }
 
-    /// <summary>
-    /// Ngoại lệ cú pháp chuẩn Mojang Brigadier 1.3.11 (<c>CommandSyntaxException</c>).
-    /// </summary>
     public class CommandSyntaxException : Exception
     {
         public const int ContextAmount = 10;
@@ -258,9 +255,6 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Ngoại lệ nghiệp vụ/gameplay khi thực thi lệnh (ví dụ không tìm thấy thực thể hoặc ngoài phạm vi).
-    /// </summary>
     public class CommandException : CommandSyntaxException
     {
         public CommandException(string message)

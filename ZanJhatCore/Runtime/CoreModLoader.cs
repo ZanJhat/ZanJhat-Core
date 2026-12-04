@@ -24,7 +24,6 @@ namespace ZanJhat.Core
         public SubsystemTime m_subsystemTime;
         public SubsystemAudio m_subsystemAudio;
 
-        // Đăng ký sự kiện (Hook)
         public static event Action<ItemBreakContext> OnItemBreak;
 
         public override void __ModInitialize()
@@ -116,6 +115,7 @@ namespace ZanJhat.Core
             return value;
         }
 
+        // Áp dụng hệ số FOV từ ComponentDash (Component/ComponentDash.cs) trực tiếp vào ma trận chiếu
         public override void RecalculateCameraProjection(Camera camera, ref Matrix projectionMatrix)
         {
             ComponentPlayer componentPlayer = camera?.GameWidget?.PlayerData?.ComponentPlayer;
@@ -140,21 +140,16 @@ namespace ZanJhat.Core
                 return;
         }
 
+        // NOTE: Giữ đúng thứ tự khởi tạo — CoreManager/CoreSettingsManager phải sẵn sàng trước khi
+        // EffectManager và CommandManager quét reflection qua ModsManager.Dlls.
         public override void OnLoadingFinished(List<Action> actions)
         {
             actions.Add(() =>
             {
-                // 1. Hệ thống lõi
                 CoreManager.Initialize();
-
-                // 2. Cài đặt
                 CoreSettingsManager.Initialize();
-
-                // 3. Hệ thống gameplay
                 EffectManager.Initialize();
                 CommandManager.Initialize();
-
-                // 4. Giao diện người dùng (UI)
             });
         }
     }

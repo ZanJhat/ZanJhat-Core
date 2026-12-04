@@ -8,9 +8,6 @@ using System.Threading.Tasks;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Bộ phân tích cú pháp, thực thi và gợi ý lệnh trung tâm tương đương <c>com.mojang.brigadier.CommandDispatcher&lt;S&gt;</c> 1.3.11.
-    /// </summary>
     public sealed class CommandDispatcher<TSource>
     {
         public const string ArgumentSeparator = " ";
@@ -34,9 +31,7 @@ namespace ZanJhat.Core
         {
         }
 
-        /// <summary>
-        /// Đăng ký một lệnh gốc và trả về đúng nút đang nằm trong cây (fix Issue #166 khi merge vào literal đã tồn tại).
-        /// </summary>
+        // Fix Brigadier #166: trả về đúng nút đang nằm trong cây nếu literal đã tồn tại và bị merge.
         public LiteralCommandNode<TSource> Register(LiteralArgumentBuilder<TSource> command)
         {
             LiteralCommandNode<TSource> build = (LiteralCommandNode<TSource>)command.Build();
@@ -311,7 +306,6 @@ namespace ZanJhat.Core
                 }
                 catch (CommandSyntaxException)
                 {
-                    // Bỏ qua gợi ý lỗi cú pháp
                 }
             }
 

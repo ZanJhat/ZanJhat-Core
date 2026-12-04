@@ -14,34 +14,25 @@ namespace ZanJhat.Core
         Debuff
     }
 
-    /// <summary>
-    /// Lớp cơ sở cho mọi hiệu ứng trạng thái (Status Effect) trong ZanJhat Core.
-    /// Hỗ trợ thời lượng hữu hạn hoặc vô hạn (<see cref="InfiniteDuration" />), hiệu ứng tức thời
-    /// (<see cref="IsInstantaneous" />), nhịp tick định kỳ (<see cref="TickInterval" /> / <see cref="OnEffectTick" />),
-    /// cờ hiển thị HUD/Particle giống Minecraft <c>MobEffect</c>/<c>MobEffectInstance</c>, và lưu/tải tự động.
-    /// </summary>
+    // Lớp cơ sở cho mọi Status Effect; vòng đời được điều phối bởi ComponentEffect và đăng ký qua EffectManager.
     public abstract class Effect
     {
-        /// <summary>Hằng số biểu thị hiệu ứng kéo dài vô hạn (tương đương <c>MobEffectInstance.INFINITE_DURATION</c>).</summary>
+        // Thời lượng vô hạn (ComponentEffect bỏ qua đếm ngược Duration)
         public const double InfiniteDuration = -1.0;
 
-        /// <summary>Định danh duy nhất của hiệu ứng (dùng cho tra cứu, lệnh /effect, và lưu/tải). Mặc định trùng <see cref="Name" />.</summary>
         public virtual string Id => Name;
 
-        /// <summary>Tên hiển thị của hiệu ứng trên HUD và log.</summary>
         public abstract string Name { get; }
 
-        /// <summary>Mô tả ngắn của hiệu ứng (tùy chọn cho tooltip / UI mở rộng).</summary>
         public virtual string Description => string.Empty;
 
         public abstract string IconPath { get; }
         public abstract EffectType EffectType { get; }
         public abstract bool NeedSave { get; }
 
-        /// <summary>Hiệu ứng tức thời (như Instant Health / Instant Damage): chạy <see cref="OnInstantApply" /> rồi kết thúc ngay.</summary>
+        // Nếu true, ComponentEffect chỉ gọi OnInstantApply() rồi bỏ qua không lưu vào danh sách Effect đang chạy
         public virtual bool IsInstantaneous => false;
 
-        /// <summary>Màu nhấn của hiệu ứng (dùng cho viền HUD, particle hoặc UI mở rộng).</summary>
         public virtual Color AccentColor => EffectType switch
         {
             EffectType.Buff => new Color(90, 215, 130),
@@ -49,7 +40,7 @@ namespace ZanJhat.Core
             _ => new Color(160, 160, 160)
         };
 
-        /// <summary>Chu kỳ (giây) gọi <see cref="OnEffectTick" />. Bằng 0 nếu không dùng nhịp tick định kỳ.</summary>
+        // Chu kỳ (giây) gọi OnEffectTick(); bằng 0 để tắt nhịp tick định kỳ
         public virtual double TickInterval => 0.0;
 
         public virtual int[] DrawOrders => Array.Empty<int>();
@@ -61,13 +52,10 @@ namespace ZanJhat.Core
         public double EndTime { get; protected set; }
         public bool IsInfinite { get; protected set; }
 
-        /// <summary>Có hiển thị biểu tượng trên HUD / bảng EffectsWidget hay không (giống <c>showIcon</c> của Minecraft).</summary>
         public bool ShowIcon { get; set; } = true;
 
-        /// <summary>Có phát hiệu ứng hạt hay không (giống <c>visible</c> của Minecraft).</summary>
         public bool ShowParticles { get; set; } = true;
 
-        /// <summary>Hiệu ứng môi trường (ví dụ từ Beacon/khu vực) — giống <c>ambient</c> của Minecraft.</summary>
         public bool IsAmbient { get; set; }
 
         internal double m_tickAccumulator;
@@ -152,22 +140,19 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>Gọi khi hiệu ứng tức thời (<see cref="IsInstantaneous" /> = true) được áp dụng.</summary>
         public virtual void OnInstantApply(Entity source)
         {
         }
 
-        /// <summary>Cập nhật mỗi frame.</summary>
         public virtual void Update(float dt)
         {
         }
 
-        /// <summary>Gọi định kỳ theo <see cref="TickInterval" /> (nếu &gt; 0) — tương đương <c>applyEffectTick</c> của Minecraft.</summary>
         public virtual void OnEffectTick(double currentTime)
         {
         }
 
-        /// <summary>Vẽ hiệu ứng 3D (chỉ chạy nếu <see cref="DrawOrders" /> được đăng ký với <see cref="EffectManager" />).</summary>
+        // IMPORTANT: Chỉ được gọi nếu DrawOrder tương ứng đã đăng ký trước qua EffectManager.RegisterDrawOrders
         public virtual void Draw(Camera camera, int drawOrder)
         {
         }
@@ -213,39 +198,32 @@ namespace ZanJhat.Core
             IsAmbient = valuesDictionary.GetValue("IsAmbient", false);
         }
 
-        /// <summary>Gọi ngay sau khi hiệu ứng được khôi phục từ dữ liệu lưu thế giới.</summary>
         public virtual void OnEffectLoaded()
         {
         }
 
-        /// <summary>Gọi khi Entity sở hữu hiệu ứng bị xóa khỏi thế giới.</summary>
         public virtual void OnEntityRemoved()
         {
         }
 
-        /// <summary>Gọi khi hiệu ứng bị gỡ khỏi Entity (bất kể do Remove, Expire hay Dispel).</summary>
         public virtual void OnEffectRemoved()
         {
         }
 
-        /// <summary>Gọi khi hiệu ứng được hóa giải (trả về true để cho phép xóa).</summary>
         public virtual bool OnEffectDispelled(double currentTime)
         {
             return true;
         }
 
-        /// <summary>Gọi khi hiệu ứng hết thời gian (trả về true để cho phép xóa).</summary>
         public virtual bool OnEffectExpired(double currentTime)
         {
             return true;
         }
 
-        /// <summary>Gọi khi hiệu ứng vừa được áp dụng lần đầu lên Entity.</summary>
         public virtual void OnEffectAdded(double currentTime)
         {
         }
 
-        /// <summary>Gọi khi dính hiệu ứng trùng loại.</summary>
         public virtual void Merge(Effect effect, double currentTime)
         {
             if (effect == null)

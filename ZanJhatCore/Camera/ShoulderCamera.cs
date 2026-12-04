@@ -35,7 +35,6 @@ namespace ZanJhat.Core
                 GameWidget.Target.ComponentBody.Position +
                 0.9f * GameWidget.Target.ComponentBody.BoxSize.Y * Vector3.UnitY;
 
-            // Độ lệch góc nhìn qua vai
             Vector3 v =
                 -Distance * matrix.Forward +
                 Height * matrix.Up +

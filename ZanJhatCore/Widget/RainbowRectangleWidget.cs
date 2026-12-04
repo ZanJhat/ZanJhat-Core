@@ -62,17 +62,13 @@ namespace ZanJhat.Core
 
         public Color OutlineColor { get; set; }
 
-        // == Cầu vồng ==
-
         public bool OutlineRainbowColor { get; set; }
 
-        public float RainbowDensity { get; set; } // càng lớn màu càng ngắn
+        public float RainbowDensity { get; set; }
 
         public bool ProportionalRainbow { get; set; }
 
         public float HueSpeed { get; set; }
-
-        // ====
 
         public float OutlineThickness { get; set; }
 
@@ -244,7 +240,6 @@ namespace ZanJhat.Core
         {
             float length = Vector2.Distance(a, b);
 
-            // Độ phân giải của đoạn vẽ (segment size). Từ 1-8px là cực kỳ mịn mượt.
             float segmentSize = MathUtils.Max(1f, 8f / RainbowDensity);
             int segments = MathUtils.Max(2, (int)(length / segmentSize));
 
@@ -256,24 +251,21 @@ namespace ZanJhat.Core
                 Vector2 p1 = Vector2.Lerp(a, b, t1);
                 Vector2 p2 = Vector2.Lerp(a, b, t2);
 
-                // Tỷ lệ quãng đường trên tổng chu vi (0.0 -> 1.0)
                 float globalT = startT + t1 * (length / perimeter);
 
                 float hueOffset;
 
                 if (ProportionalRainbow)
                 {
-                    // Co dãn theo widget: nhân với số vòng (Density)
                     hueOffset = globalT * RainbowDensity;
                 }
                 else
                 {
-                    // Cố định pixel thực tế: 1 vòng màu = 100 pixels
+                    // Chu kỳ cố định theo pixel thực tế (100px = 1 vòng màu)
                     float pixelDistance = globalT * perimeter;
                     hueOffset = (pixelDistance / 100f) * RainbowDensity;
                 }
 
-                // Dùng nguyên bản HueSpeed làm nhịp thời gian toàn cục
                 Color c = ColorUtils.ColorFromHSV(time * HueSpeed + hueOffset) * GlobalColorTransform;
 
                 batch.QueueLine(p1, p2, depth, c);

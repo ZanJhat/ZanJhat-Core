@@ -3,10 +3,6 @@ using System.Collections.Generic;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Nhóm lệnh hệ thống và giao tiếp:
-    /// <c>/say</c> (chuẩn Minecraft), <c>/clearlog</c>, <c>/history</c>.
-    /// </summary>
     public sealed class SystemCommands : ICommandRegistrar
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)

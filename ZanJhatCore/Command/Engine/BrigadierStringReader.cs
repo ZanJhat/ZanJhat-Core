@@ -5,9 +5,6 @@ using System.Text;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Giao diện đọc chuỗi chỉ đọc theo con trỏ. Tương đương <c>com.mojang.brigadier.ImmutableStringReader</c>.
-    /// </summary>
     public interface IImmutableStringReader
     {
         string Source { get; }
@@ -22,10 +19,6 @@ namespace ZanJhat.Core
         char Peek(int offset);
     }
 
-    /// <summary>
-    /// Bộ đọc chuỗi theo con trỏ tương đương <c>com.mojang.brigadier.StringReader</c>.
-    /// Đặt tên <c>BrigadierStringReader</c> để tránh trùng với <c>System.IO.StringReader</c> của .NET.
-    /// </summary>
     public sealed class BrigadierStringReader : IImmutableStringReader
     {
         private const char SyntaxEscape = '\\';
@@ -70,11 +63,7 @@ namespace ZanJhat.Core
         public static bool IsQuotedStringStart(char c) =>
             c == SyntaxDoubleQuote || c == SyntaxSingleQuote;
 
-        /// <summary>
-        /// Cho phép chữ/số Unicode (hỗ trợ tiếng Việt không cần ngoặc kép - fix Brigadier #103)
-        /// cùng các ký tự phổ biến '_', '-', '.', '+', ':' trong định danh,
-        /// đồng thời vẫn chặn các dấu phân cách cú pháp như ngoặc vuông, dấu phẩy, dấu bằng và khoảng trắng.
-        /// </summary>
+        // Fix Brigadier #103: cho phép Unicode trong chuỗi không ngoặc nhưng vẫn chặn dấu phân cách cú pháp ([ ] , = space).
         public static bool IsAllowedInUnquotedString(char c) =>
             char.IsLetterOrDigit(c) ||
             c == '_' || c == '-' || c == '.' || c == '+' || c == ':';

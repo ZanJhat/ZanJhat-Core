@@ -108,7 +108,6 @@ namespace ZanJhat.Core
         {
             double nowTime = m_subsystemTime.GameTime;
 
-            // Tạo manager cho player mới
             foreach (ComponentPlayer componentPlayer in m_subsystemPlayers.ComponentPlayers)
             {
                 if (!m_playerFireflyManagers.ContainsKey(componentPlayer))
@@ -122,10 +121,8 @@ namespace ZanJhat.Core
                 }
             }
 
-            // Tạo HashSet chứa player đang active
             HashSet<ComponentPlayer> activePlayers = new HashSet<ComponentPlayer>(m_subsystemPlayers.ComponentPlayers);
 
-            // Tìm manager cần xóa
             List<ComponentPlayer> managersToRemove = new List<ComponentPlayer>();
 
             foreach (ComponentPlayer componentPlayer in m_playerFireflyManagers.Keys)
@@ -136,7 +133,6 @@ namespace ZanJhat.Core
                 }
             }
 
-            // Xóa manager + fireflies của player đã rời
             foreach (ComponentPlayer componentPlayer in managersToRemove)
             {
                 PlayerFireflyManager manager = m_playerFireflyManagers[componentPlayer];
@@ -202,7 +198,6 @@ namespace ZanJhat.Core
             if (m_subsystemGameInfo.WorldSettings.EnvironmentBehaviorMode != EnvironmentBehaviorMode.Living || !CoreSettingsManager.GraphicsSettings.Firefly)
                 return;
 
-            // Reset trạng thái visible cho tất cả đom đóm
             foreach (Firefly firefly in m_allFireflies)
             {
                 firefly.IsVisible = false;
@@ -210,7 +205,6 @@ namespace ZanJhat.Core
 
             double nowTime = m_subsystemTime.GameTime;
 
-            // Tìm người chơi tương ứng với camera hiện tại
             ComponentPlayer currentPlayer = camera.GameWidget?.PlayerData?.ComponentPlayer;
 
             if (currentPlayer == null)
@@ -220,19 +214,15 @@ namespace ZanJhat.Core
 
             if (currentPlayer != null && m_playerFireflyManagers.TryGetValue(currentPlayer, out PlayerFireflyManager currentManager))
             {
-                // Cập nhật vị trí cho manager hiện tại
                 currentManager.LastUpdatePosition = playerPosition;
 
-                // Xử lý spawn đom đóm cho người chơi hiện tại
                 SpawnFirefliesForPlayer(currentManager, playerPosition, nowTime);
 
-                // Giới hạn số lượng đom đóm cho người chơi hiện tại
                 LimitFirefliesForPlayer(currentManager, playerPosition);
             }
 
             TexturedBatch3D batch = m_primitivesRenderer.TexturedBatch(m_texture, true, 0, null, RasterizerState.CullCounterClockwiseScissor, null, SamplerState.AnisotropicWrap);
 
-            // Vẽ tất cả đom đóm trong phạm vi camera
             foreach (Firefly firefly in m_allFireflies)
             {
                 float distance = Vector3.Distance(firefly.Position, camera.ViewPosition);
@@ -245,7 +235,6 @@ namespace ZanJhat.Core
                 }
             }
 
-            // Xóa đom đóm không visible
             RemoveInvisibleFireflies();
         }
 
@@ -254,13 +243,11 @@ namespace ZanJhat.Core
             int x = Terrain.ToCell(playerPosition.X);
             int z = Terrain.ToCell(playerPosition.Z);
 
-            // Kiểm tra điều kiện môi trường
             if (m_subsystemSky.SkyLightIntensity < 0.4f && m_subsystemWeather.PrecipitationIntensity == 0f && !SubsystemWeather.IsPlaceFrozen(m_subsystemTerrain.Terrain.GetTemperature(x, z), (int)playerPosition.Y))
             {
                 if (AllowSpawnFirefly != null && !AllowSpawnFirefly(manager.Owner))
                     return;
 
-                // Spawn đom đóm dựa trên độ ẩm khu vực
                 float fillRatio = manager.Fireflies.Count / (float)manager.MaxFireflies;
                 double spawnInterval = MathUtils.Lerp(0.2, 1.0, fillRatio);
 
@@ -311,7 +298,6 @@ namespace ZanJhat.Core
             for (int i = 0; i < 10; i++)
             {
                 float angle = m_random.Float(0f, MathUtilsEx.TwoPi);
-                //float radius = MathUtils.Sqrt(m_random.Float(0f, 1f)) * 16f;
                 float radius = MathUtils.Lerp(6f, 16f, MathUtils.Sqrt(m_random.Float(0f, 1f)));
 
                 Vector3 randomPosition = new Vector3(
@@ -322,7 +308,6 @@ namespace ZanJhat.Core
                 int rx = Terrain.ToCell(randomPosition.X);
                 int rz = Terrain.ToCell(randomPosition.Z);
 
-                // Kiểm tra ánh sáng tại vị trí spawn
                 int topHeight = m_subsystemTerrain.Terrain.GetTopHeight(rx, rz);
                 randomPosition.Y = topHeight + m_random.Float(0.4f, 6f);
 
@@ -341,16 +326,12 @@ namespace ZanJhat.Core
 
         public void LimitFirefliesForPlayer(PlayerFireflyManager manager, Vector3 playerPosition)
         {
-            // Đếm số lượng đom đóm trong khu vực xung quanh người chơi
             int nearbyFirefliesCount = CountNearbyFireflies(playerPosition, 40f);
 
-            // Đếm số lượng người chơi trong khu vực xung quanh người chơi
             int nearbyPlayersCount = CountNearbyPlayers(playerPosition, 40f);
 
-            // Điều chỉnh giới hạn dựa trên số lượng người chơi gần nhau
             int adjustedMaxFireflies = CalculateAdjustedMaxFireflies(manager.MaxFireflies, nearbyPlayersCount);
 
-            // Nếu có quá nhiều đom đóm, xóa bớt
             if (nearbyFirefliesCount > adjustedMaxFireflies)
             {
                 RemoveExcessFireflies(manager, nearbyFirefliesCount - adjustedMaxFireflies);
@@ -385,7 +366,7 @@ namespace ZanJhat.Core
 
         public int CalculateAdjustedMaxFireflies(int baseMax, int nearbyPlayersCount)
         {
-            // Nếu có nhiều người chơi gần nhau, giảm số lượng đom đóm cho mỗi người để tránh quá tải
+            // Giảm hạn mức đom đóm mỗi người khi nhiều player đứng gần nhau để tránh dồn mật độ cục bộ
             if (nearbyPlayersCount <= 1)
                 return baseMax;
             if (nearbyPlayersCount == 2)
@@ -435,7 +416,7 @@ namespace ZanJhat.Core
 
             foreach (Firefly firefly in m_allFireflies)
             {
-                // Xóa nếu không được vẽ trong 2 giây
+                // Thu hồi đom đóm nằm ngoài vùng nhìn của mọi camera quá 2 giây
                 if (!firefly.IsVisible && nowTime - firefly.LastVisibleTime > 2.0)
                 {
                     firefliesToRemove.Add(firefly);
@@ -465,7 +446,6 @@ namespace ZanJhat.Core
 
             float size = MathUtils.Lerp(0.006f, 0.035f, pulse);
 
-            // Điều chỉnh kích thước dựa trên khoảng cách
             size *= MathUtils.Clamp(1.5f - distance / 32f, 0.5f, 1.5f);
 
             Vector3 v1 = Vector3.Cross(camera.ViewDirection, Vector3.UnitY);
@@ -481,7 +461,6 @@ namespace ZanJhat.Core
             Vector3 p3 = Vector3.Transform(firefly.Position + size * (-v1 + v2), camera.ViewMatrix);
             Vector3 p4 = Vector3.Transform(firefly.Position + size * (v1 + v2), camera.ViewMatrix);
 
-            // Điều chỉnh độ sáng dựa trên khoảng cách
             float brightness = MathUtils.Clamp(0.85f + size * 10 - distance * 0.015f, 0.2f, 1f);
 
             Vector3 hsv = new Vector3(firefly.Hue, firefly.Saturation, brightness);

@@ -5,10 +5,6 @@ using Game;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Nhóm lệnh xuất dữ liệu game thuần Mojang Brigadier 1.3.11:
-    /// <c>/export blocks [skipInvalid] [includeMods] [fileName]</c> và <c>/export furniture [packPrefix]</c>.
-    /// </summary>
     public sealed class ExportCommands : ICommandRegistrar
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)

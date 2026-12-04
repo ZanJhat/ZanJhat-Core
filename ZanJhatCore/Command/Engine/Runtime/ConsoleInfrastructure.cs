@@ -227,6 +227,7 @@ namespace ZanJhat.Core
         public void FlushAll() { Output.Flush(); Error.Flush(); }
     }
 
+    // Console thu gom output vào buffer và lọc thẻ RichText, dùng riêng cho SubsystemCommandBlockBehavior.
     public class CommandBlockConsole : IConsole
     {
         private readonly CancellationTokenSource m_cts = new CancellationTokenSource();
@@ -314,10 +315,7 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Tiện ích tách chuỗi lệnh nối tiếp (<c>;</c> / <c>&amp;&amp;</c>)
-    /// trước khi chuyển từng đoạn lệnh vào <see cref="CommandDispatcher{TSource}" />.
-    /// </summary>
+    // Tách chuỗi lệnh nối tiếp (; hoặc &&) đồng thời tôn trọng dấu ngoặc kép và ngoặc vuông [...] của Target Selector.
     public readonly struct ChainedCommandSegment
     {
         public string Command { get; }

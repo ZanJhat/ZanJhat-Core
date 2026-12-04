@@ -7,11 +7,7 @@ using TemplatesDatabase;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Component chuyên biệt cho người chơi (<c>Player</c>), kế thừa toàn bộ logic hiệu ứng từ <see cref="ComponentEffect" />
-    /// và đảm nhiệm riêng phần giao diện HUD (thanh icon hiệu ứng, thanh tiến trình, neo vị trí, tỷ lệ Scale,
-    /// mở hộp thoại chi tiết <see cref="EffectsWidget" /> và hook <see cref="EffectUiBuilt" />).
-    /// </summary>
+    // Mở rộng ComponentEffect cho Player: theo dõi StateVersion để đồng bộ HUD icon/tiến trình và mở EffectsWidget.
     public class ComponentPlayerEffect : ComponentEffect
     {
         public ComponentPlayer m_componentPlayer;
@@ -28,10 +24,7 @@ namespace ZanJhat.Core
 
         private readonly List<(Effect Effect, ValueFillWidget Fill)> m_hudProgressItems = new();
 
-        /// <summary>
-        /// Hook cho UI HUD: cho phép mod khác tùy chỉnh <see cref="BitmapButtonWidget" /> của từng hiệu ứng
-        /// (ví dụ: đổi màu viền, thêm nhãn phụ, gắn tooltip).
-        /// </summary>
+        // Hook cho mod ngoài tùy chỉnh BitmapButtonWidget của từng icon hiệu ứng trên HUD
         public event Action<Effect, BitmapButtonWidget> EffectUiBuilt;
 
         public override void Load(ValuesDictionary valuesDictionary, IdToEntityMap idToEntityMap)
@@ -83,7 +76,6 @@ namespace ZanJhat.Core
             if (m_effectSettings == null)
                 return;
 
-            // Kiểm tra Settings thay đổi
             if (m_effectSettings.Scale != m_lastScale || m_effectSettings.LayoutDirection != m_lastLayoutDirection)
             {
                 m_lastScale = m_effectSettings.Scale;
@@ -148,7 +140,6 @@ namespace ZanJhat.Core
             m_effectsPanel.Children.Clear();
             m_hudProgressItems.Clear();
 
-            // Đếm trước số hiệu ứng có ShowIcon = true
             int visibleCount = 0;
             for (int i = 0; i < Effects.Count; i++)
             {
@@ -182,7 +173,7 @@ namespace ZanJhat.Core
                 bitmapButton.m_rectangleWidget.OutlineColor = effect.AccentColor;
                 bitmapButton.m_rectangleWidget.OutlineThickness = 2f * Scale;
 
-                // Nếu đã hiển thị 3 ô và tổng hiệu ứng hiển thị > 4 -> ô thứ 4 hiện "+N"
+                // HUD giới hạn tối đa 4 ô: nếu > 4 hiệu ứng hiển thị thì gom phần dư vào ô thứ 4 (+N)
                 if (m_effectsPanel.Children.Count == 3 && visibleCount > 4)
                 {
                     bitmapButton.m_rectangleWidget.OutlineColor = new Color(85, 85, 85);
@@ -236,7 +227,6 @@ namespace ZanJhat.Core
                 bitmapButton.Children.Add(valueFill);
                 m_hudProgressItems.Add((effect, valueFill));
 
-                // --- HOOK: UI BUILT ---
                 EffectUiBuilt?.Invoke(effect, bitmapButton);
 
                 m_effectsPanel.Children.Add(bitmapButton);

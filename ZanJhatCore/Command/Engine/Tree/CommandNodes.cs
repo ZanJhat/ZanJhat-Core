@@ -6,9 +6,6 @@ using System.Threading.Tasks;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Nút cơ sở trong đồ thị lệnh Mojang Brigadier 1.3.11 (<c>CommandNode&lt;S&gt;</c>).
-    /// </summary>
     public abstract class CommandNode<TSource> : IComparable<CommandNode<TSource>>
     {
         private readonly Dictionary<string, CommandNode<TSource>> m_children =
@@ -24,9 +21,6 @@ namespace ZanJhat.Core
         public bool IsFork { get; }
         public CommandDelegate<TSource> Command { get; private set; }
 
-        /// <summary>
-        /// Mô tả ngắn tùy chọn của nút lệnh để hiển thị trong <c>/help</c> và tooltip gợi ý.
-        /// </summary>
         public string Description { get; set; }
 
         public abstract string Name { get; }

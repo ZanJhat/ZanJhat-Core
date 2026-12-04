@@ -6,10 +6,8 @@ precision highp float;
 
 // <Sampler Name='u_sampler' Texture='u_texture' />
 
-// Hậu kỳ viền phát sáng mảnh, sắc nét (GLES 2.0):
-// u_mode = 0: Tách biên ngoài 1px (outer silhouette edge — không ăn lấn vào thân model khi ở xa)
-// u_mode = 1: Làm mờ mềm 3-tap chuẩn hóa [0.25, 0.50, 0.25] theo trọng số alpha (tạo quầng sáng nhẹ 1px)
-// u_mode = 2: Blit phủ kết quả lên màn hình chính
+// Hợp đồng u_mode với OutlineRenderer.Flush (Shader/OutlineShader.cs):
+// 0 = tách biên ngoài 1px | 1 = blur 3-tap [0.25, 0.50, 0.25] theo trọng số alpha | 2 = blit phủ lên màn hình
 uniform sampler2D u_texture;
 uniform vec2 u_texelSize;
 uniform vec2 u_blurDir;
@@ -22,7 +20,6 @@ void main()
 {
     if (u_mode < 0.5)
     {
-        // Pass 2: Tách biên ngoài 1px (chỉ sáng ở pixel ngay sát rìa ngoài silhouette)
         vec4 center = texture2D(u_texture, v_texcoord);
         vec4 left   = texture2D(u_texture, v_texcoord - vec2(u_texelSize.x, 0.0));
         vec4 right  = texture2D(u_texture, v_texcoord + vec2(u_texelSize.x, 0.0));
@@ -43,7 +40,6 @@ void main()
     }
     else if (u_mode < 1.5)
     {
-        // Pass 3 & 4: Làm mờ nhẹ 3-tap [0.25, 0.50, 0.25] giữ viền mảnh và quầng sáng dịu
         vec2 stepUv = u_texelSize * u_blurDir;
         vec4 sPrev = texture2D(u_texture, v_texcoord - stepUv);
         vec4 sCurr = texture2D(u_texture, v_texcoord);
@@ -61,7 +57,6 @@ void main()
     }
     else
     {
-        // Pass 5: Phủ viền lên màn hình chính (tăng nhẹ độ nổi cho lõi 1px, giữ rìa mờ êm)
         vec4 col = texture2D(u_texture, v_texcoord);
         if (col.a <= 0.01)
         {

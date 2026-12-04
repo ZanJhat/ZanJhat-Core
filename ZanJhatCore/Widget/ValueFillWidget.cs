@@ -52,39 +52,32 @@ namespace ZanJhat.Core
 
         public override void Draw(DrawContext dc)
         {
-            // Bỏ qua nếu không có gì để vẽ
             if (m_value <= 0f)
             {
                 m_flashCount = MathUtils.Max(m_flashCount - 4f * Time.FrameDuration, 0f);
                 return;
             }
 
-            // Tính toán hiệu ứng flash
             float flashScalar = m_flashCount > 0f ? 1f - MathUtils.Abs(MathUtils.Sin(m_flashCount * (float)MathUtils.PI)) : 1f;
             Color finalLitColor = Color * flashScalar * GlobalColorTransform;
 
-            // --- BẮT ĐẦU XỬ LÝ KÍCH THƯỚC VÀ CLAMP ---
+            // Clamp kích thước thanh theo không gian khả dụng thực tế của Parent (trừ margin) để tránh tràn layout
             Vector2 drawSize = ActualSize;
 
             if (ParentWidget != null)
             {
-                // Tính không gian tối đa cho phép bên trong Parent (trừ đi margin)
-                // Dùng MathUtils.Max với 0f để tránh lỗi số âm nếu Margin vô tình bị set quá to
                 float maxAvailableX = MathUtils.Max(ParentWidget.ActualSize.X - MarginLeft - MarginRight, 0f);
                 float maxAvailableY = MathUtils.Max(ParentWidget.ActualSize.Y - MarginTop - MarginBottom, 0f);
 
-                // Trục X
                 if (HorizontalAlignment == WidgetAlignment.Stretch)
                 {
                     drawSize.X = maxAvailableX;
                 }
                 else
                 {
-                    // Nếu không Stretch, dùng BarSize nhưng Clamp trong giới hạn an toàn
                     drawSize.X = MathUtils.Clamp(BarSize.X, 0f, maxAvailableX);
                 }
 
-                // Trục Y
                 if (VerticalAlignment == WidgetAlignment.Stretch)
                 {
                     drawSize.Y = maxAvailableY;
@@ -96,41 +89,36 @@ namespace ZanJhat.Core
             }
             else
             {
-                // Fallback an toàn phòng khi Parent = null
                 if (drawSize.X <= 0f)
                     drawSize.X = MathUtils.Max(BarSize.X, 0f);
                 if (drawSize.Y <= 0f)
                     drawSize.Y = MathUtils.Max(BarSize.Y, 0f);
             }
 
-            // --- Tính toán vị trí phần được lấp đầy ---
             Vector2 p1 = Vector2.Zero;
             Vector2 p2 = drawSize;
             float fill = m_value;
 
             if (m_layoutDirection == LayoutDirection.Horizontal)
             {
-                if (FlipDirection) // Lấp đầy từ phải sang trái
+                if (FlipDirection)
                     p1.X = drawSize.X * (1f - fill);
-                else // Lấp đầy từ trái sang phải (mặc định)
+                else
                     p2.X = drawSize.X * fill;
             }
-            else // LayoutDirection.Vertical
+            else
             {
-                if (FlipDirection) // Lấp đầy từ dưới lên trên
+                if (FlipDirection)
                     p1.Y = drawSize.Y * (1f - fill);
-                else // Lấp đầy từ trên xuống dưới (mặc định)
+                else
                     p2.Y = drawSize.Y * fill;
             }
 
-            // --- Quyết định vẽ Texture hay Flat ---
             if (Subtexture != null)
             {
-                // Vẽ bằng Texture
                 Vector2 tc1 = Subtexture.TopLeft;
                 Vector2 tc2 = Subtexture.BottomRight;
 
-                // Tính toán UV Map
                 if (m_layoutDirection == LayoutDirection.Horizontal)
                 {
                     if (FlipDirection) tc1.X = MathUtils.Lerp(Subtexture.TopLeft.X, Subtexture.BottomRight.X, 1f - fill);
@@ -154,7 +142,6 @@ namespace ZanJhat.Core
             }
             else
             {
-                // Vẽ bằng Flat (Màu trơn) khi Subtexture bị null
                 FlatBatch2D flatBatch = dc.PrimitivesRenderer2D.FlatBatch(0, DepthStencilState.None);
 
                 int flatVertStart = flatBatch.TriangleVertices.Count;
@@ -162,7 +149,6 @@ namespace ZanJhat.Core
                 flatBatch.TransformTriangles(GlobalTransform, flatVertStart);
             }
 
-            // Cập nhật đếm flash
             m_flashCount = MathUtils.Max(m_flashCount - 4f * Time.FrameDuration, 0f);
         }
 

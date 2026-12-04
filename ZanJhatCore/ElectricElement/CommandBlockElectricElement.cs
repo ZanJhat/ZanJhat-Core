@@ -4,10 +4,7 @@ using Game;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Phần tử điện của Command Block: nhận tín hiệu điện (Electric) từ cả 6 mặt khối
-    /// và chuyển tiếp trạng thái cấp nguồn về <see cref="SubsystemCommandBlockBehavior" />.
-    /// </summary>
+    // Nhận tín hiệu điện từ cả 6 mặt khối và chuyển tiếp sang SubsystemCommandBlockBehavior.OnPowerStateChanged.
     public class CommandBlockElectricElement : ElectricElement
     {
         private readonly Point3 m_point;

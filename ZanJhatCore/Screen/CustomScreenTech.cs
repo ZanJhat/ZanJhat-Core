@@ -20,7 +20,6 @@ namespace ZanJhat.Core
             XElement node = ContentManager.Get<XElement>("Screens/CustomScreenTech");
             LoadContents(this, node);
 
-            //Children.Find<LabelWidget>("TopBar.Label").Text = "Custom Screen Tech";
             m_contentsStackPanel = Children.Find<StackPanelWidget>("ContentsStackPanel");
         }
 

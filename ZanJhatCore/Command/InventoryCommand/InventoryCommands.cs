@@ -4,15 +4,10 @@ using Game;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Nhóm lệnh quản lý túi đồ chuẩn Mojang Brigadier 1.3.11:
-    /// <c>/give</c>, <c>/clear</c> (chuẩn Minecraft), cùng tiện ích SC2 <c>/inv list</c>, <c>/inv slot info</c>.
-    /// </summary>
     public sealed class InventoryCommands : ICommandRegistrar
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
-            // /give <targets> <block> [count] [data] (chuẩn Minecraft)
             dispatcher.Register(
                 Commands.Literal("give", "Cấp vật phẩm/block vào túi đồ người chơi (chuẩn Minecraft).")
                     .Requires(s => s.HasPermission(2))
@@ -24,7 +19,6 @@ namespace ZanJhat.Core
                                 .Then(Commands.Argument("data", IntegerArgumentType.Integer(0, 65535))
                                     .Executes(ctx => DoGive(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), IntegerArgumentType.GetInteger(ctx, "count"), IntegerArgumentType.GetInteger(ctx, "data"))))))));
 
-            // /clear [targets] [block] [maxCount] (chuẩn Minecraft)
             dispatcher.Register(
                 Commands.Literal("clear", "Xóa vật phẩm trong túi đồ người chơi (chuẩn Minecraft).")
                     .Requires(s => s.HasPermission(2))
@@ -36,7 +30,6 @@ namespace ZanJhat.Core
                             .Then(Commands.Argument("maxCount", IntegerArgumentType.Integer(0))
                                 .Executes(ctx => DoClear(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), IntegerArgumentType.GetInteger(ctx, "maxCount")))))));
 
-            // Tiện ích kiểm tra túi đồ SC2
             dispatcher.Register(
                 Commands.Literal("inv", "Kiểm tra danh sách và chi tiết ô túi đồ của người chơi.")
                     .Requires(s => s.HasPermission(2))

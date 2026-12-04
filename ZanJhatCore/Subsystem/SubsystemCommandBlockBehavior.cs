@@ -10,26 +10,19 @@ using TemplatesDatabase;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Subsystem quản lý toàn bộ vòng đời, lưu trữ, thực thi lệnh (Impulse / Chain / Repeat),
-    /// điều kiện Conditional, độ trễ TickDelay, Execute on First Tick và vẽ Hover Note 3D
-    /// cho khối <see cref="CommandBlock" /> giống Minecraft Java &amp; Bedrock.
-    /// </summary>
+    // Điều phối vòng đời, lưu trữ, bộ đếm 20 TPS và thực thi Impulse/Chain/Repeat cho CommandBlock.
+    // Liên kết chéo: CommandBlock (bit layout), CommandBlockData (state), CommandBlockElectricElement (nguồn điện),
+    // EditCommandBlockDialog (UI cấu hình), SubsystemConsole (thực thi Brigadier qua CommandBlockConsole).
     public class SubsystemCommandBlockBehavior : SubsystemBlockBehavior, IUpdateable, IDrawable
     {
-        /// <summary>Bật/tắt toàn cục khả năng thực thi Command Block (tương đương gamerule commandBlocksEnabled).</summary>
         public static bool CommandBlocksEnabled { get; set; } = true;
 
-        /// <summary>Bật/tắt phản hồi đầu ra lên Console (tương đương gamerule commandBlockOutput).</summary>
         public static bool SendCommandFeedback { get; set; } = true;
 
-        /// <summary>Số bước tối đa trong một chuỗi Chain Command Block (tương đương maxCommandChainLength = 65536).</summary>
         public static int MaxChainLength { get; set; } = 65536;
 
-        /// <summary>Độ dài 1 tick chuẩn Minecraft (20 TPS = 0.05 giây/tick).</summary>
         public const float TickDuration = 0.05f;
 
-        /// <summary>Khoảng cách tối đa hiển thị Hover Note 3D phía trên Command Block.</summary>
         public const float HoverNoteMaxDistance = 12f;
 
         private const int MaxTicksPerFrame = 5;
@@ -81,10 +74,6 @@ namespace ZanJhat.Core
             return data;
         }
 
-        /// <summary>
-        /// Cập nhật toàn bộ cấu hình của Command Block từ giao diện UI (<see cref="EditCommandBlockDialog" />)
-        /// hoặc API mod ngoài, đồng bộ lại Block Value trong Terrain và kích hoạt lại nếu cần.
-        /// </summary>
         public void ApplyBlockSettings(
             Point3 point,
             CommandBlock.Type newType,
@@ -166,9 +155,6 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>
-        /// Được gọi bởi <see cref="CommandBlockElectricElement" /> khi tín hiệu điện cấp vào khối thay đổi.
-        /// </summary>
         public void OnPowerStateChanged(Point3 point, bool isPowered)
         {
             if (SubsystemTerrain == null)
@@ -434,11 +420,8 @@ namespace ZanJhat.Core
             ExecuteChainFrom(point, direction);
         }
 
-        /// <summary>
-        /// Thực thi chuỗi các khối Chain Command Block nối tiếp nhau theo hướng mũi tên của từng khối,
-        /// hỗ trợ tối đa <see cref="MaxChainLength" /> bước, kiểm tra Conditional, AlwaysActive/Electric,
-        /// TickDelay của Chain (Bedrock) và chống vòng lặp trong cùng 1 tick.
-        /// </summary>
+        // Duyệt chuỗi Chain theo hướng mũi tên tối đa MaxChainLength bước;
+        // dùng LastExecutionTick chống vòng lặp trong cùng tick và hỗ trợ hoãn phần chuỗi còn lại nếu Chain có TickDelay > 0.
         private void ExecuteChainFrom(Point3 startPoint, int startDirection)
         {
             Point3 currentPos = startPoint;
@@ -498,10 +481,7 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>
-        /// Đánh giá điều kiện Conditional dựa trên <see cref="CommandBlockData.SuccessCount" />
-        /// của Command Block đứng ngay phía sau (mặt đối diện hướng Front).
-        /// </summary>
+        // Conditional kiểm tra SuccessCount > 0 của Command Block đứng ở mặt đối diện hướng Front
         public bool MarkConditionMet(Point3 point, CommandBlockData data)
         {
             data.ConditionMet = true;
@@ -538,10 +518,7 @@ namespace ZanJhat.Core
             return data.ConditionMet;
         }
 
-        /// <summary>
-        /// Thực thi lệnh lưu trong một Command Block thông qua hệ thống Brigadier (<see cref="SubsystemConsole" />).
-        /// Trả về <c>false</c> nếu khối đã chạy trong cùng tick hiện tại (chống vòng lặp chuỗi).
-        /// </summary>
+        // Thực thi lệnh qua SubsystemConsole.ExecuteCommandBlock; trả về false nếu khối đã chạy trong cùng m_currentTick.
         public bool PerformCommand(Point3 point, CommandBlock.Type blockType, int direction, CommandBlockData data)
         {
             if (data.LastExecutionTick == m_currentTick)

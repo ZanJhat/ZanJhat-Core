@@ -9,14 +9,8 @@ using Game;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Hộp thoại chỉnh sửa Command Block thiết kế theo giao diện Minecraft Bedrock Edition:
-    /// - Cột trái: Hover Note, Block Type (Impulse / Chain / Repeat kèm icon khối), Condition, Electric,
-    ///   Execute on First Tick, Delay in Ticks và nút Cancel.
-    /// - Cột phải: Command Input + nút chèn tọa độ Pos + nút mở rộng (+), gợi ý Brigadier Autocomplete,
-    ///   chú thích Target Selector (@s/@p/@r/@a/@e), công tắc &amp; khung Previous Output, và bảng tóm tắt trạng thái.
-    /// - Nút X (góc trên phải) lưu và đóng; nút Cancel hủy thay đổi và đóng.
-    /// </summary>
+    // UI cấu hình Command Block (Dialogs/EditCommandBlockDialog.xml), ghi ngược về SubsystemCommandBlockBehavior.ApplyBlockSettings.
+    // Quy ước Bedrock: nút X góc trên phải lưu & đóng; nút Cancel/Back/Escape hủy thay đổi.
     public class EditCommandBlockDialog : Dialog
     {
         private static readonly Color ImpulseColor = new(224, 132, 74);
@@ -159,7 +153,7 @@ namespace ZanJhat.Core
                 m_commandTextBox.TextChanged += _ => RefreshAutocompleteSuggestions();
                 m_commandTextBox.FocusLost += tb =>
                 {
-                    // Trên Android, Keyboard.ShowKeyboard gán Text rồi set HasFocus = false nhưng giữ Caret cũ (thường = 0)
+                    // WORKAROUND (Android): Keyboard.ShowKeyboard cập nhật Text rồi bỏ Focus nhưng giữ Caret cũ (thường = 0)
                     tb.Caret = tb.Text?.Length ?? 0;
                     RefreshAutocompleteSuggestions();
                 };
@@ -255,7 +249,6 @@ namespace ZanJhat.Core
                 m_expandButton.Text = m_isExpanded ? "-" : "+";
             }
 
-            // Tự động hoàn thành bằng phím Tab trên PC
             if (m_commandTextBox != null && m_commandTextBox.HasFocus && Keyboard.IsKeyDownOnce(Key.Tab))
             {
                 if (m_commandTextBox.Text.Contains('\t'))
@@ -284,14 +277,12 @@ namespace ZanJhat.Core
                 }
             }
 
-            // Nút X lưu & đóng giống Minecraft Bedrock
             if (m_closeButton != null && m_closeButton.IsClicked)
             {
                 SaveAndDismiss();
                 return;
             }
 
-            // Nút Cancel hoặc phím Back/Escape hủy thay đổi & đóng
             if (Input.Cancel || (m_cancelButton != null && m_cancelButton.IsClicked))
             {
                 DialogsManager.HideDialog(this);
@@ -340,7 +331,7 @@ namespace ZanJhat.Core
                     if (selected != m_blockType)
                     {
                         m_blockType = selected;
-                        // Giống Bedrock: chuyển sang Chain mặc định đề xuất Always Active
+                        // Mặc định bật Always Active khi chuyển sang Chain (quy ước Bedrock)
                         if (selected == CommandBlock.Type.Chain)
                         {
                             m_draftData.AlwaysActive = true;

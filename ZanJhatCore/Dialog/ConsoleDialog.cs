@@ -8,13 +8,7 @@ using Game;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Hộp thoại Command Console tương tác cho Survivalcraft 2 với các tính năng:
-    /// - Hiển thị log RichText đa màu sắc (<see cref="RichTextParser" />)
-    /// - Thanh gợi ý tự động hoàn thành theo ngữ cảnh trực tiếp (nút chạm + phím Tab)
-    /// - Điều hướng lịch sử lệnh (phím mũi tên Lên/Xuống + nút Trước/Sau cảm ứng)
-    /// - Nút Xóa và Sao chép toàn bộ log chỉ với một chạm
-    /// </summary>
+    // UI Console (Dialogs/ConsoleDialog.xml), đồng bộ trực tiếp với SubsystemConsole, CommandManager.Dispatcher và RichTextParser.
     public class ConsoleDialog : Dialog
     {
         public ComponentConsole m_componentConsole;
@@ -69,7 +63,7 @@ namespace ZanJhat.Core
                 m_inputTextBox.TextChanged += _ => RefreshAutocompleteSuggestions();
                 m_inputTextBox.FocusLost += tb =>
                 {
-                    // Trên Android, Keyboard.ShowKeyboard gán Text rồi set HasFocus = false nhưng giữ Caret cũ (thường = 0)
+                    // WORKAROUND (Android): Keyboard.ShowKeyboard cập nhật Text rồi bỏ Focus nhưng giữ Caret cũ (thường = 0)
                     tb.Caret = tb.Text?.Length ?? 0;
                     RefreshAutocompleteSuggestions();
                 };
@@ -92,7 +86,7 @@ namespace ZanJhat.Core
 
         public override void Update()
         {
-            // Tắt lớp phủ tối mặc định của DialogsManager để giữ nền đen trong suốt toàn màn hình kiểu Minecraft
+            // Tắt lớp phủ tối mặc định của DialogsManager vì ConsoleDialog tự vẽ nền toàn màn hình
             if (DialogsManager.m_animationData.TryGetValue(this, out DialogsManager.AnimationData animData) &&
                 animData.CoverWidget != null &&
                 animData.CoverWidget.FillColor.A != 0)
@@ -105,7 +99,6 @@ namespace ZanJhat.Core
                 m_scrollPending = false;
             }
 
-            // Nút bật/tắt nhanh tiền tố lệnh '/'
             if (m_qcButton != null && m_qcButton.IsClicked && m_inputTextBox != null)
             {
                 if (string.IsNullOrEmpty(m_inputTextBox.Text))
@@ -123,7 +116,6 @@ namespace ZanJhat.Core
                 m_inputTextBox.HasFocus = true;
             }
 
-            // Các nút điều hướng lịch sử (thân thiện cảm ứng/di động) + phím mũi tên Lên/Xuống
             if ((m_historyPrevButton != null && m_historyPrevButton.IsClicked) ||
                 (m_inputTextBox != null && m_inputTextBox.HasFocus && Keyboard.IsKeyDownOnce(Key.UpArrow)))
             {
@@ -136,10 +128,9 @@ namespace ZanJhat.Core
                 NavigateHistory(1);
             }
 
-            // Tự động hoàn thành bằng phím Tab trên PC
             if (m_inputTextBox != null && m_inputTextBox.HasFocus && Keyboard.IsKeyDownOnce(Key.Tab))
             {
-                // Xóa ký tự '	' nếu TextBoxWidget tự chèn vào
+                // Lọc ký tự '\t' do TextBoxWidget tự chèn trước khi chạy autocomplete
                 if (m_inputTextBox.Text.Contains('\t'))
                 {
                     m_inputTextBox.Text = m_inputTextBox.Text.Replace("\t", "");
@@ -151,13 +142,12 @@ namespace ZanJhat.Core
                 }
             }
 
-            // Luôn đồng bộ gợi ý (kể cả ngay sau khi nhấn Done trên bàn phím ảo Android làm mất Focus)
+            // Luôn đồng bộ gợi ý kể cả khi bàn phím ảo Android đóng và làm mất Focus
             if (m_inputTextBox != null)
             {
                 RefreshAutocompleteSuggestions();
             }
 
-            // Kiểm tra nhấn vào các nút gợi ý
             for (int i = 0; i < m_suggestionButtons.Count; i++)
             {
                 (BevelledButtonWidget Button, string ReplacementLine, int NewCaret) item = m_suggestionButtons[i];
@@ -168,20 +158,17 @@ namespace ZanJhat.Core
                 }
             }
 
-            // Nút Xóa
             if (m_clearButton != null && m_clearButton.IsClicked)
             {
                 m_componentConsole?.m_subsystemConsole?.ClearLogs();
                 UpdateLogUI();
             }
 
-            // Nút sao chép toàn bộ log vào bộ nhớ tạm
             if (m_copyButton != null && m_copyButton.IsClicked)
             {
                 CopyLogsToClipboard();
             }
 
-            // Nút Gửi
             if (m_sendButton != null && m_sendButton.IsClicked)
             {
                 SubmitCurrentInput();

@@ -150,7 +150,6 @@ namespace ZanJhat.Core
 
         public bool m_usedebug;
 
-        // --- Thuộc tính cầu vồng ---
         public bool RainbowColor { get; set; }
 
         public float RainbowDensity { get; set; }
@@ -227,7 +226,6 @@ namespace ZanJhat.Core
                         angle = MathUtils.DegToRad(-90f);
                     }
 
-                    // 1. Vẽ DropShadow (màu đen) nếu có. Bỏ qua hiệu ứng cầu vồng cho phần bóng đổ.
                     if (DropShadow)
                     {
                         fontBatch2D.QueueText(
@@ -242,10 +240,8 @@ namespace ZanJhat.Core
                         );
                     }
 
-                    // Lưu lại số lượng vertex hiện tại TRƯỚC KHI vẽ text chính
                     int mainTextStartCount = fontBatch2D.TriangleVertices.Count;
 
-                    // 2. Vẽ Main Text (màu base mặc định)
                     fontBatch2D.QueueText(
                         line,
                         vector,
@@ -257,18 +253,17 @@ namespace ZanJhat.Core
                         angle
                     );
 
-                    // 3. Can thiệp áp dụng hiệu ứng Rainbow trực tiếp lên các vertex vừa sinh ra
+                    // Ghi đè màu trực tiếp lên vùng vertex vừa sinh bởi QueueText (bỏ qua DropShadow ở trên).
+                    // Phải giữ nguyên Color.A gốc để tránh lỗi viền đen/khử răng cưa của glyph font.
                     if (RainbowColor)
                     {
                         int mainTextEndCount = fontBatch2D.TriangleVertices.Count;
                         float referenceSize = (TextOrientation == TextOrientation.Horizontal) ? ActualSize.X : ActualSize.Y;
 
-                        // Tránh lỗi chia cho 0 nếu ActualSize bị bằng 0
                         if (referenceSize <= 0f) referenceSize = 1f;
 
                         for (int i = mainTextStartCount; i < mainTextEndCount; i++)
                         {
-                            // Lấy toạ độ tĩnh của vertex tuỳ thuộc vào hướng Text
                             float pos = (TextOrientation == TextOrientation.Horizontal)
                                 ? fontBatch2D.TriangleVertices.Array[i].Position.X
                                 : fontBatch2D.TriangleVertices.Array[i].Position.Y;
@@ -283,13 +278,10 @@ namespace ZanJhat.Core
                                 hueOffset = (pos / 100f) * RainbowDensity;
                             }
 
-                            // Tính màu Rainbow
                             Color rainbowColor = ColorUtils.ColorFromHSV(time * HueSpeed + hueOffset) * GlobalColorTransform;
 
-                            // Giữ lại giá trị Alpha ban đầu (quan trọng để font không bị viền đen hoặc mờ lỗi)
                             rainbowColor.A = fontBatch2D.TriangleVertices.Array[i].Color.A;
 
-                            // Ghi đè màu mới vào mảng Vertex
                             fontBatch2D.TriangleVertices.Array[i].Color = rainbowColor;
                         }
                     }

@@ -3,7 +3,6 @@
 // <Semantic Name='POSITION' Attribute='a_position' />
 // <Semantic Name='TEXCOORD' Attribute='a_texcoord' />
 
-// Pass 1 (Silhouette): chiếu hình khối model lên RenderTarget2D ẩn
 attribute vec3 a_position;
 attribute vec2 a_texcoord;
 

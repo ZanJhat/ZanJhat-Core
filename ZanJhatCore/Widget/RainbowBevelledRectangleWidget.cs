@@ -197,7 +197,6 @@ namespace ZanJhat.Core
 
         public Vector2 TextureOffset => Vector2.Zero;
 
-        // == Thuộc tính cầu vồng ==
         public bool OutlineRainbowColor { get; set; }
 
         public float RainbowDensity { get; set; }
@@ -232,10 +231,9 @@ namespace ZanJhat.Core
         {
             Color centerColor = CenterColor * new Vector4(0.6f, 0.6f, 0.6f, 1f);
 
-            // Tránh việc CenterColor trùng cờ Alpha của Bevel
+            // IMPORTANT (Sentinel Alpha = 254): Đánh dấu vertex thuộc viền Bevel bằng màu trắng + A=254
+            // để ApplyRainbowToFlat/Textured nhận diện từ batch cache và tách hệ số sáng đã nướng trong kênh R.
             if (centerColor.A == 254) centerColor.A = 255;
-
-            // MAGIC ALPHA TRICK: Gán Alpha = 254 và Màu Trắng để phân biệt Bevel Vertex trong Cache và giữ lại thông số ánh sáng.
             Color bevelRenderColor = OutlineRainbowColor ? new Color((byte)255, (byte)255, (byte)255, (byte)254) : BevelColor;
 
             Color shadowColor = ShadowColor;
@@ -311,7 +309,6 @@ namespace ZanJhat.Core
                 return;
             }
 
-            // Path xử lý khối không có Texture (Flat)
             if (!m_cachedBatchesValid)
             {
                 bool flatShading2 = m_points.Any(p => p.RoundingCount == 0);
@@ -356,10 +353,6 @@ namespace ZanJhat.Core
             }
         }
 
-        // ============================================
-        // Bộ xử lý đỉnh cầu vồng
-        // ============================================
-
         private void ApplyRainbowToFlat(FlatBatch2D batch, FlatBatch2D cachedBatch, int startIdx, int endIdx)
         {
             float time = (float)Time.RealTime;
@@ -372,12 +365,10 @@ namespace ZanJhat.Core
                 int cachedIndex = i - startIdx;
                 VertexPositionColor cachedV = cachedBatch.TriangleVertices.Array[cachedIndex];
 
-                // Chỉ xử lý các đỉnh Bevel thông qua Magic Alpha
                 if (cachedV.Color.A == 254)
                 {
                     VertexPositionColor v = batch.TriangleVertices.Array[i];
 
-                    // Tính toán góc xoay từ tâm widget để tạo Gradient ôm vòng mượt mà
                     Vector2 localDir = v.Position.XY - globalCenter;
 
                     float angle = MathF.Atan2(localDir.Y, localDir.X);
@@ -386,14 +377,14 @@ namespace ZanJhat.Core
                     float hueOffset = ProportionalRainbow ? (angleT * RainbowDensity) : ((angleT * perimeter / 100f) * RainbowDensity);
                     Color rainbow = ColorUtils.ColorFromHSV(time * HueSpeed + hueOffset);
 
-                    // Lấy lại độ sáng (Lighting) đã được nướng vào kênh Đỏ (Red) của viền trắng lúc Cache
+                    // Tách hệ số ánh sáng bevel (đã nhân lên màu trắng 255 lúc cache) từ kênh R
                     float lightFactor = cachedV.Color.R / 255f;
 
                     batch.TriangleVertices.Array[i].Color = new Color(
                         (byte)(rainbow.R * lightFactor),
                         (byte)(rainbow.G * lightFactor),
                         (byte)(rainbow.B * lightFactor),
-                        v.Color.A // Giữ nguyên mức Alpha gốc 
+                        v.Color.A 
                     );
                 }
             }

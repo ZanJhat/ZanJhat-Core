@@ -16,7 +16,6 @@ namespace ZanJhat.Core
         private static readonly int[] s_drawOrders = { OutlineRenderer.QueueDrawOrder, OutlineRenderer.FlushDrawOrder };
         public override int[] DrawOrders => s_drawOrders;
 
-        /// <summary>Màu viền phát sáng (mặc định trắng thuần, có thể tùy chỉnh theo đội hoặc mod).</summary>
         public Color GlowColor { get; set; } = Color.White;
 
         private List<ComponentModel> m_targetModels;

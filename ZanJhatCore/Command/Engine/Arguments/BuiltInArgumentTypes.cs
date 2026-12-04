@@ -5,10 +5,6 @@ using System.Threading.Tasks;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Hợp đồng kiểu tham số của Mojang Brigadier 1.3.11 (<c>ArgumentType&lt;T&gt;</c>),
-    /// hỗ trợ cả <see cref="Parse(BrigadierStringReader)" /> và <see cref="Parse(BrigadierStringReader, object)" /> theo ngữ cảnh.
-    /// </summary>
     public interface IArgumentType<out T>
     {
         T Parse(BrigadierStringReader reader);
@@ -228,9 +224,6 @@ namespace ZanJhat.Core
         }
     }
 
-    /// <summary>
-    /// Kiểu tham số Enum tổng quát kèm tự động gợi ý toàn bộ tên giá trị Enum.
-    /// </summary>
     public sealed class EnumArgumentType<TEnum> : ArgumentTypeBase<TEnum>
         where TEnum : struct, Enum
     {

@@ -5,19 +5,13 @@ using System.Linq;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Giai đoạn thực thi của một chuỗi ngữ cảnh (<c>ContextChain.Stage</c> trong Brigadier 1.3.11).
-    /// </summary>
     public enum ContextChainStage
     {
         Modify = 0,
         Execute = 1
     }
 
-    /// <summary>
-    /// Chuỗi ngữ cảnh đã trải phẳng (<c>com.mojang.brigadier.context.ContextChain&lt;S&gt;</c> của Brigadier 1.3.11),
-    /// tách rạch ròi các bước biến đổi/phân nhánh (<see cref="Modifiers" />) và bước thực thi cuối (<see cref="Executable" />).
-    /// </summary>
+    // Trải phẳng chuỗi Redirect/Fork thành Modifiers + Executable cuối cùng (dùng bởi CommandDispatcher.Execute và /execute).
     public sealed class ContextChain<TSource>
     {
         private ContextChain<TSource> m_nextStageCache;

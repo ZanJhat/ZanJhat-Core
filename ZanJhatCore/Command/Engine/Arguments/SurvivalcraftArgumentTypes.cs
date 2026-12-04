@@ -9,9 +9,6 @@ using GameEntitySystem;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Tọa độ tuyệt đối (<c>128.5</c>) hoặc tương đối so với <see cref="CommandSource.Position" /> (<c>~</c>, <c>~10</c>, <c>~-5</c>).
-    /// </summary>
     public readonly struct RelativeCoord : IFormattable
     {
         public float Value { get; }
@@ -103,10 +100,7 @@ namespace ZanJhat.Core
         Random = 3
     }
 
-    /// <summary>
-    /// Bộ chọn thực thể kiểu Minecraft hỗ trợ <c>@s</c>, <c>@p</c>, <c>@a</c>, <c>@r</c>, <c>@e</c>,
-    /// tên người chơi và các bộ lọc trong ngoặc vuông <c>[type=..., name=..., distance=..15, r=..., rm=..., limit=..., c=..., sort=..., x=..., y=..., z=...]</c>.
-    /// </summary>
+    // Bộ chọn thực thể (@s/@p/@r/@a/@e[...]) truy vấn Project.Entities/ComponentBody/ModEntityHelper theo ngữ cảnh CommandSource.
     public sealed class EntitySelector
     {
         public string Raw { get; }

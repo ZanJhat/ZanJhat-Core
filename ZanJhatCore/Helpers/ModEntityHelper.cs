@@ -14,43 +14,36 @@ namespace ZanJhat.Core
     {
         public const string DefaultPackageName = "survivalcraft";
 
-        // Tên EntityTemplate -> Tên Package của Mod cuối cùng sửa đổi/thêm nó
         private static readonly Dictionary<string, string> m_entityToModMap = new Dictionary<string, string>();
-
-        // Guid -> Tên EntityTemplate
         private static readonly Dictionary<string, string> m_guidToNameMap = new Dictionary<string, string>();
 
         private static bool m_isInitialized = false;
 
-        // Khởi tạo và quét toàn bộ tệp .xdb từ các mod đang hoạt động
+        // Quét .xdb theo đúng thứ tự nạp của ModsManager.ModList để mod nạp sau ghi đè quyền sở hữu template.
+        // Các thẻ EntityTemplate chỉ có Guid (mod ghi đè vanilla) được ánh xạ ngược qua m_guidToNameMap.
         public static void InitializeEntitySources()
         {
             if (m_isInitialized) return;
 
-            // ModsManager.ModList chứa các mod theo thứ tự load
             foreach (ModEntity mod in ModsManager.ModList)
             {
                 string packageName = mod.modInfo?.PackageName ?? DefaultPackageName;
 
-                // Lấy trực tiếp dữ liệu file .xdb từ bộ nhớ của ModArchive
                 mod.GetFiles(".xdb", (filename, stream) =>
                 {
                     try
                     {
                         XElement root = XmlUtils.LoadXmlFromStream(stream, Encoding.UTF8, true);
 
-                        // Sử dụng Descendants để quét mọi thẻ EntityTemplate (bất kể nó nằm sâu ở đâu)
                         foreach (XElement element in root.Descendants("EntityTemplate"))
                         {
                             string name = element.Attribute("Name")?.Value;
                             string guid = element.Attribute("Guid")?.Value;
 
-                            // Nếu thẻ có cả Name và Guid (thường là Vanilla hoặc entity tạo mới)
                             if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(guid))
                             {
                                 m_guidToNameMap[guid] = name;
                             }
-                            // Nếu thẻ chỉ có Guid (trường hợp mod ghi đè vanilla)
                             else if (string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(guid))
                             {
                                 if (m_guidToNameMap.TryGetValue(guid, out string mappedName))
@@ -59,10 +52,8 @@ namespace ZanJhat.Core
                                 }
                             }
 
-                            // Cập nhật tên Package sở hữu/sửa đổi entity này
                             if (!string.IsNullOrEmpty(name))
                             {
-                                // Mod load sau sẽ ghi đè lên mod load trước, đảm bảo tính cập nhật
                                 m_entityToModMap[name] = packageName;
                             }
                         }

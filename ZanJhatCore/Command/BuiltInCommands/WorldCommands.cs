@@ -9,10 +9,6 @@ namespace ZanJhat.Core
     public enum SetBlockMode { Replace = 0, Keep = 1, Destroy = 2 }
     public enum FillMode { Replace = 0, Keep = 1, Hollow = 2, Outline = 3 }
 
-    /// <summary>
-    /// Nhóm lệnh thế giới chuẩn Minecraft trên Mojang Brigadier 1.3.11:
-    /// <c>/setblock</c>, <c>/fill</c>, <c>/summon</c>, <c>/kill</c>, <c>/time</c>, <c>/gamemode</c>.
-    /// </summary>
     public sealed class WorldCommands : ICommandRegistrar
     {
         public const int MaxFillVolume = 32768;

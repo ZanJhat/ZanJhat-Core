@@ -88,6 +88,7 @@ namespace ZanJhat.Core
             }
         }
 
+        // Vẽ vệt dạng billboard ribbon cho từng projectile; khi projectile bị hủy sẽ thu gọn dần điểm đuôi rồi trả object về m_trailPool.
         public void Draw(Camera camera, int drawOrder)
         {
             if (!CoreSettingsManager.GraphicsSettings.ProjectileTrail)
@@ -151,14 +152,12 @@ namespace ZanJhat.Core
                 {
                     double gameTime = m_subsystemGameInfo.TotalElapsedGameTime;
 
-                    // xóa dần point
                     if (trail.Points.Count > 0 && gameTime - trail.FadeStartTime >= config.FadeDuration)
                     {
                         trail.FadeStartTime = gameTime;
                         trail.Points.Dequeue();
                     }
 
-                    // hết point → xoá trail thật sự
                     if (trail.Points.Count <= 1)
                     {
                         trail.IsFading = false;

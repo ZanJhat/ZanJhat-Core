@@ -2,18 +2,11 @@
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Đại diện cho một thông điệp hiển thị trong hệ thống lệnh (lỗi cú pháp, chú giải gợi ý).
-    /// Tương đương <c>com.mojang.brigadier.Message</c>.
-    /// </summary>
     public interface IMessage
     {
         string GetString();
     }
 
-    /// <summary>
-    /// Thông điệp chuỗi văn bản thuần. Tương đương <c>com.mojang.brigadier.LiteralMessage</c>.
-    /// </summary>
     public sealed class LiteralMessage : IMessage
     {
         private readonly string m_string;

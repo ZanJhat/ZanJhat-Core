@@ -7,10 +7,7 @@ using Game;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Bộ đăng ký và điều phối trung tâm cho hệ thống Command thuần Mojang Brigadier 1.3.11 của ZanJhat Core.
-    /// Tự động quét mọi lớp triển khai <see cref="ICommandRegistrar" /> trong ZanJhat Core và các mod đã nạp (<c>ModsManager.Dlls</c>).
-    /// </summary>
+    // Quản lý CommandDispatcher trung tâm; tự động quét ICommandRegistrar trong ZanJhatCore và mọi DLL mod trong ModsManager.Dlls.
     public static class CommandManager
     {
         public static CommandDispatcher<CommandSource> Dispatcher { get; private set; }
@@ -19,10 +16,8 @@ namespace ZanJhat.Core
         {
             Dispatcher = new CommandDispatcher<CommandSource>();
 
-            // 1. Quét và đăng ký toàn bộ lệnh tích hợp sẵn trong assembly ZanJhatCore
             RegisterAssembly(typeof(CommandManager).Assembly);
 
-            // 2. Tự động quét toàn bộ assembly mod phụ thuộc đã nạp trong ModsManager.Dlls
             if (ModsManager.Dlls != null)
             {
                 foreach (Assembly modAssembly in ModsManager.Dlls.Values)
@@ -35,10 +30,6 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>
-        /// Quét một assembly để tìm các lớp không trừu tượng triển khai <see cref="ICommandRegistrar" />
-        /// và gọi <see cref="ICommandRegistrar.Register" /> lên <see cref="Dispatcher" />.
-        /// </summary>
         public static void RegisterAssembly(Assembly assembly)
         {
             if (assembly == null)
@@ -82,9 +73,6 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>
-        /// Đăng ký trực tiếp một cây lệnh Brigadier vào <see cref="Dispatcher" />.
-        /// </summary>
         public static LiteralCommandNode<CommandSource> Register(LiteralArgumentBuilder<CommandSource> command)
         {
             if (Dispatcher == null)
@@ -93,9 +81,6 @@ namespace ZanJhat.Core
             return Dispatcher.Register(command);
         }
 
-        /// <summary>
-        /// Tạo alias chuyển hướng tới một nút lệnh đã đăng ký.
-        /// </summary>
         public static LiteralCommandNode<CommandSource> RegisterAlias(string aliasName, LiteralCommandNode<CommandSource> target)
         {
             if (Dispatcher == null)

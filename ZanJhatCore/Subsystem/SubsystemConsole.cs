@@ -43,9 +43,6 @@ namespace ZanJhat.Core
 
         public List<MessageLogEntry> m_logs = new List<MessageLogEntry>();
 
-        /// <summary>
-        /// Lịch sử các dòng lệnh đã thực thi trong phiên hiện tại (dùng cho phím Lên/Xuống và lệnh /history).
-        /// </summary>
         public List<string> CommandHistory { get; } = new List<string>();
 
         public event MessageAddingEventHandler MessageAdding;
@@ -139,10 +136,7 @@ namespace ZanJhat.Core
 
         public bool IsCommand(string input) => !string.IsNullOrWhiteSpace(input) && input.StartsWith("/");
 
-        /// <summary>
-        /// Điểm vào chuẩn cho Command Block (Impulse / Chain / Repeat): thực thi lệnh tại tọa độ khối
-        /// thông qua Mojang Brigadier 1.3.11 và trả về <see cref="CommandExecutionResult" />.
-        /// </summary>
+        // Entry point dành riêng cho SubsystemCommandBlockBehavior (chạy qua CommandBlockConsole để gom output/SuccessCount)
         public CommandExecutionResult ExecuteCommandBlock(
             Vector3 blockPosition,
             string commandText,
@@ -156,10 +150,7 @@ namespace ZanJhat.Core
             return ExecuteCommandFromSource(source, commandText, mirrorToConsole);
         }
 
-        /// <summary>
-        /// Thực thi một lệnh hoặc chuỗi lệnh nối tiếp (<c>;</c> / <c>&amp;&amp;</c>) từ bất kỳ <see cref="CommandSource" /> nào
-        /// bằng <see cref="CommandDispatcher{TSource}" /> của Mojang Brigadier 1.3.11.
-        /// </summary>
+        // Tách chuỗi lệnh (; / &&) bằng CommandLineUtils rồi dispatch tuần tự qua CommandManager.Dispatcher
         public CommandExecutionResult ExecuteCommandFromSource(
             CommandSource source,
             string commandText,
@@ -202,7 +193,6 @@ namespace ZanJhat.Core
                     ? headSplit[1].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
                     : Array.Empty<string>();
 
-                // Gọi hook tiền thực thi
                 Func<ComponentConsole, string, string[], bool> handlers = CommandExecuting;
                 if (handlers != null)
                 {

@@ -8,16 +8,13 @@ using TemplatesDatabase;
 
 namespace ZanJhat.Core
 {
-    /// <summary>
-    /// Component xử lý hệ thống Effect lõi cho mọi Entity (sinh vật, người chơi, mob tùy chỉnh).
-    /// Quản lý vòng đời hiệu ứng, tra cứu O(1), nhịp tick định kỳ, vẽ 3D dùng chung shader
-    /// và lưu/tải dữ liệu. Các tính năng HUD/UI riêng của người chơi nằm ở lớp con <see cref="ComponentPlayerEffect" />.
-    /// </summary>
+    // Lõi quản lý Effect cho mọi Entity (vòng đời, nhịp tick, vẽ 3D, lưu/tải).
+    // Phần HUD/UI riêng của Player được tách sang lớp con ComponentPlayerEffect.
     public class ComponentEffect : Component, IUpdateable, IDrawable
     {
         private static OutlineShader s_sharedOutlineShader;
 
-        /// <summary>Shader viền phát sáng dùng chung toàn cục (khởi tạo lười, tránh tốn bộ nhớ GPU cho từng sinh vật).</summary>
+        // Lazy singleton dùng chung GPU shader cho toàn bộ Entity thay vì cấp phát riêng từng con
         public static OutlineShader SharedOutlineShader => s_sharedOutlineShader ??= new OutlineShader();
 
         public SubsystemTime m_subsystemTime;
@@ -34,7 +31,7 @@ namespace ZanJhat.Core
         public ComponentCreatureModel m_componentCreatureModel;
         public ComponentModel m_componentModel;
 
-        /// <summary>Giữ thuộc tính tương thích ngược, trỏ tới <see cref="SharedOutlineShader" /> dùng chung.</summary>
+        // Giữ tương thích ngược cho mod ngoài
         public OutlineShader m_outlineShader => SharedOutlineShader;
 
         private readonly List<Effect> m_effects = new();
@@ -42,7 +39,7 @@ namespace ZanJhat.Core
 
         public IReadOnlyList<Effect> Effects => m_effects;
 
-        /// <summary>Bộ đếm tăng dần mỗi khi danh sách hoặc trạng thái hiệu ứng thay đổi (dùng để đồng bộ UI hiệu quả).</summary>
+        // Dirty counter tăng khi danh sách/trạng thái Effect đổi để ComponentPlayerEffect biết lúc cần dựng lại HUD
         public int GuiVersion { get; protected set; }
 
         public bool m_isGuiDirty;
@@ -50,30 +47,17 @@ namespace ZanJhat.Core
         private PrimitivesRenderer3D m_primitivesRenderer;
         public PrimitivesRenderer3D PrimitivesRenderer => m_primitivesRenderer ??= new PrimitivesRenderer3D();
 
-        /// <summary>Hook tiền áp dụng: trả về <c>false</c> để chặn/kháng hiệu ứng.</summary>
+        // Trả về false ở EffectAdding để chặn/kháng hiệu ứng trước khi áp dụng
         public event Func<Effect, bool> EffectAdding;
-
-        /// <summary>Hook sau khi thêm mới hiệu ứng thành công.</summary>
         public event Action<Effect> EffectAdded;
-
-        /// <summary>Hook sau khi hợp nhất hiệu ứng trùng loại.</summary>
         public event Action<Effect> EffectMerged;
-
-        /// <summary>Hook khi hiệu ứng bị gỡ bỏ (do Remove, Expire hoặc Dispel).</summary>
         public event Action<Effect> EffectRemoved;
-
-        /// <summary>Hook riêng khi hiệu ứng hết thời gian.</summary>
         public event Action<Effect> EffectExpired;
-
-        /// <summary>Hook riêng khi hiệu ứng bị hóa giải.</summary>
         public event Action<Effect> EffectDispelled;
 
         public UpdateOrder UpdateOrder => UpdateOrder.Default;
 
-        /// <summary>
-        /// Trả về mảng DrawOrders ổn định đã đăng ký tại <see cref="EffectManager" /> để <c>SubsystemDrawing</c>
-        /// đăng ký chính xác ngay khi Entity sinh ra và không tạo rác GC mỗi frame.
-        /// </summary>
+        // Trỏ thẳng mảng tĩnh từ EffectManager để tránh cấp phát GC mỗi frame và đảm bảo SubsystemDrawing nhận đủ DrawOrder
         public int[] DrawOrders => EffectManager.RegisteredDrawOrders;
 
         protected void MarkGuiDirty()
@@ -130,7 +114,6 @@ namespace ZanJhat.Core
             if (effect == null)
                 return false;
 
-            // --- HOOK: PRE-ADD (HỆ THỐNG KHÁNG TÍNH) ---
             if (EffectAdding != null)
             {
                 foreach (Func<Effect, bool> handler in EffectAdding.GetInvocationList())
@@ -140,7 +123,6 @@ namespace ZanJhat.Core
                 }
             }
 
-            // Hiệu ứng tức thời (Instant Health / Instant Damage...)
             if (effect.IsInstantaneous)
             {
                 effect.OnInstantApply(effect.SourceEntity);
@@ -219,12 +201,11 @@ namespace ZanJhat.Core
             }
             else
             {
-                // Ví dụ StackEffect giảm 1 stack và gia hạn tiếp -> cần làm mới HUD
+                // Effect có thể từ chối xóa khi hết giờ (vd StackEffect giảm 1 stack và gia hạn) -> vẫn phải đánh dấu dirty HUD
                 MarkGuiDirty();
             }
         }
 
-        /// <summary>Hóa giải một hiệu ứng cụ thể.</summary>
         public virtual bool DispelEffect(Effect effect)
         {
             if (effect == null)
@@ -253,7 +234,6 @@ namespace ZanJhat.Core
             return effect != null && DispelEffect(effect);
         }
 
-        /// <summary>Hóa giải toàn bộ hiệu ứng (có thể lọc theo <see cref="EffectType" />, ví dụ chỉ xóa Debuff).</summary>
         public virtual int DispelAll(EffectType? filter = null)
         {
             int count = 0;
@@ -269,7 +249,6 @@ namespace ZanJhat.Core
             return count;
         }
 
-        /// <summary>Xóa cưỡng bức toàn bộ hiệu ứng (có thể lọc theo <see cref="EffectType" />).</summary>
         public virtual int ClearEffects(EffectType? filter = null)
         {
             int count = 0;
@@ -297,7 +276,6 @@ namespace ZanJhat.Core
                 Effect effect = m_effects[i];
                 effect.Update(dt);
 
-                // Xử lý nhịp tick định kỳ (tương đương applyEffectTick của Minecraft)
                 double interval = effect.TickInterval;
                 if (interval > 0.0)
                 {
@@ -323,7 +301,7 @@ namespace ZanJhat.Core
             }
         }
 
-        /// <summary>Đồng bộ các trạng thái gốc của Survivalcraft (Sickness, Flu, OnFire, Stun) vào hệ thống Effect.</summary>
+        // Đồng bộ các component trạng thái vanilla của SC2 (Sickness, Flu, OnFire, Stun) vào vòng đời Effect
         public virtual void UpdateBaseEffect()
         {
             if (m_componentSickness != null && m_componentSickness.IsSick)
