@@ -315,7 +315,7 @@ namespace ZanJhat.Core
     }
 
     /// <summary>
-    /// Tiện ích tách chuỗi lệnh nối tiếp (<c>;</c> / <c>&amp;&amp;</c>) và nội suy biến <c>$var</c> / <c>${var}</c>
+    /// Tiện ích tách chuỗi lệnh nối tiếp (<c>;</c> / <c>&amp;&amp;</c>)
     /// trước khi chuyển từng đoạn lệnh vào <see cref="CommandDispatcher{TSource}" />.
     /// </summary>
     public readonly struct ChainedCommandSegment
@@ -379,41 +379,6 @@ namespace ZanJhat.Core
 
             AddSegment(segments, current, nextRequiresSuccess);
             return segments;
-        }
-
-        public static string ExpandVariables(string input, IReadOnlyDictionary<string, string> vars)
-        {
-            if (string.IsNullOrEmpty(input) || vars == null || vars.Count == 0 || input.IndexOf('$') < 0)
-                return input;
-
-            StringBuilder sb = new StringBuilder(input.Length);
-            bool inSingle = false;
-            for (int i = 0; i < input.Length; i++)
-            {
-                char c = input[i];
-                if (c == '\'') { inSingle = !inSingle; sb.Append(c); continue; }
-                if (!inSingle && c == '$' && i + 1 < input.Length)
-                {
-                    if (input[i + 1] == '{')
-                    {
-                        int end = input.IndexOf('}', i + 2);
-                        if (end > i + 2)
-                        {
-                            string key = input.Substring(i + 2, end - (i + 2));
-                            if (vars.TryGetValue(key, out string val)) { sb.Append(val); i = end; continue; }
-                        }
-                    }
-                    else if (char.IsLetter(input[i + 1]) || input[i + 1] == '_')
-                    {
-                        int j = i + 1;
-                        while (j < input.Length && (char.IsLetterOrDigit(input[j]) || input[j] == '_')) j++;
-                        string key = input.Substring(i + 1, j - (i + 1));
-                        if (vars.TryGetValue(key, out string val)) { sb.Append(val); i = j - 1; continue; }
-                    }
-                }
-                sb.Append(c);
-            }
-            return sb.ToString();
         }
 
         private static void AddSegment(List<ChainedCommandSegment> segments, StringBuilder current, bool requirePreviousSuccess)

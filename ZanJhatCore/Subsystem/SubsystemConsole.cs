@@ -48,18 +48,6 @@ namespace ZanJhat.Core
         /// </summary>
         public List<string> CommandHistory { get; } = new List<string>();
 
-        /// <summary>
-        /// Các bí danh (alias) lệnh do người dùng định nghĩa (ví dụ: "day" -> "time set day").
-        /// </summary>
-        public Dictionary<string, string> Aliases { get; } =
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        /// <summary>
-        /// Các biến môi trường của phiên dùng để mở rộng <c>$var</c> / <c>${var}</c>.
-        /// </summary>
-        public Dictionary<string, string> EnvironmentVariables { get; } =
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
         public event MessageAddingEventHandler MessageAdding;
         public event Action<MessageLogEntry> MessageAdded;
 
@@ -151,46 +139,6 @@ namespace ZanJhat.Core
 
         public bool IsCommand(string input) => !string.IsNullOrWhiteSpace(input) && input.StartsWith("/");
 
-        public IReadOnlyDictionary<string, string> BuildEffectiveVariables(ComponentConsole executor)
-        {
-            CommandSource source = executor != null
-                ? CommandSource.FromPlayer(this, executor)
-                : CommandSource.FromSystem(this);
-            return BuildEffectiveVariables(source);
-        }
-
-        public IReadOnlyDictionary<string, string> BuildEffectiveVariables(CommandSource source)
-        {
-            Dictionary<string, string> vars = new Dictionary<string, string>(EnvironmentVariables, StringComparer.OrdinalIgnoreCase);
-
-            if (source != null)
-            {
-                vars["source"] = source.Name;
-
-                Vector3 pos = source.Position;
-                string sx = pos.X.ToString("0.##", CultureInfo.InvariantCulture);
-                string sy = pos.Y.ToString("0.##", CultureInfo.InvariantCulture);
-                string sz = pos.Z.ToString("0.##", CultureInfo.InvariantCulture);
-                vars["x"] = sx;
-                vars["y"] = sy;
-                vars["z"] = sz;
-                vars["pos"] = $"{sx} {sy} {sz}";
-
-                if (source.Player != null)
-                    vars["player"] = source.Player.PlayerData?.Name ?? "Player";
-            }
-
-            if (m_subsystemGameInfo != null)
-            {
-                vars["seed"] = m_subsystemGameInfo.WorldSeed.ToString(CultureInfo.InvariantCulture);
-                vars["time"] = m_subsystemGameInfo.TotalElapsedGameTime.ToString("0.0", CultureInfo.InvariantCulture);
-                if (m_subsystemGameInfo.WorldSettings != null)
-                    vars["gamemode"] = m_subsystemGameInfo.WorldSettings.GameMode.ToString();
-            }
-
-            return vars;
-        }
-
         /// <summary>
         /// Điểm vào chuẩn cho Command Block (Impulse / Chain / Repeat): thực thi lệnh tại tọa độ khối
         /// thông qua Mojang Brigadier 1.3.11 và trả về <see cref="CommandExecutionResult" />.
@@ -224,7 +172,6 @@ namespace ZanJhat.Core
                 CommandManager.Initialize();
 
             CommandSource effectiveSource = source ?? CommandSource.FromSystem(this);
-            IReadOnlyDictionary<string, string> effectiveVars = BuildEffectiveVariables(effectiveSource);
             List<ChainedCommandSegment> segments = CommandTokenizer.SplitChainedCommandSegments(commandText);
 
             bool allSucceeded = true;
@@ -248,16 +195,7 @@ namespace ZanJhat.Core
                 if (string.IsNullOrWhiteSpace(segment))
                     continue;
 
-                segment = CommandTokenizer.ExpandVariables(segment, effectiveVars);
-
-                // Mở rộng alias do người dùng định nghĩa nếu từ đầu tiên khớp
                 string[] headSplit = segment.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
-                if (headSplit.Length > 0 && Aliases.TryGetValue(headSplit[0], out string aliasExpansion))
-                {
-                    string expanded = CommandTokenizer.ExpandVariables(aliasExpansion, effectiveVars);
-                    segment = headSplit.Length > 1 ? $"{expanded} {headSplit[1]}" : expanded;
-                    headSplit = segment.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
-                }
 
                 string cmdName = headSplit.Length > 0 ? headSplit[0].ToLowerInvariant() : string.Empty;
                 string[] rawArgs = headSplit.Length > 1

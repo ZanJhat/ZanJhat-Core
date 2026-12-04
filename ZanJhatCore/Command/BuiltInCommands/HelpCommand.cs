@@ -12,7 +12,7 @@ namespace ZanJhat.Core
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
-            LiteralCommandNode<CommandSource> helpNode = dispatcher.Register(
+            dispatcher.Register(
                 Commands.Literal("help", "Hiển thị danh sách lệnh hoặc cú pháp chi tiết của một lệnh.")
                     .Executes(ctx => ShowAll(dispatcher, ctx.Source))
                     .Then(Commands.Argument("command", StringArgumentType.GreedyString())
@@ -27,7 +27,6 @@ namespace ZanJhat.Core
                         })
                         .Executes(ctx => ShowSpecific(dispatcher, ctx.Source, StringArgumentType.GetString(ctx, "command")))));
 
-            Commands.RegisterAlias(dispatcher, "?", helpNode);
         }
 
         private static int ShowAll(CommandDispatcher<CommandSource> dispatcher, CommandSource source)

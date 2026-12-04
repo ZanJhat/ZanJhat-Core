@@ -9,7 +9,7 @@ namespace ZanJhat.Core
 {
     /// <summary>
     /// Nhóm lệnh người chơi & thực thể thuần Mojang Brigadier 1.3.11:
-    /// <c>/tp</c>, <c>/pos</c>, <c>/heal</c>, <c>/effect</c>, <c>/dat</c>, <c>/dm</c>.
+    /// <c>/teleport</c> (alias <c>/tp</c>), <c>/pos</c>, <c>/heal</c>, <c>/effect</c>, <c>/damagetool</c>, <c>/devmode</c>.
     /// </summary>
     public sealed class PlayerCommands : ICommandRegistrar
     {
@@ -25,8 +25,8 @@ namespace ZanJhat.Core
 
         private static void RegisterTeleport(CommandDispatcher<CommandSource> dispatcher)
         {
-            LiteralCommandNode<CommandSource> tpNode = dispatcher.Register(
-                Commands.Literal("tp", "Dịch chuyển người chơi hoặc thực thể tới tọa độ hoặc mục tiêu khác (chuẩn Minecraft).")
+            LiteralCommandNode<CommandSource> teleportNode = dispatcher.Register(
+                Commands.Literal("teleport", "Dịch chuyển người chơi hoặc thực thể tới tọa độ hoặc mục tiêu khác (chuẩn Minecraft).")
                     .Requires(s => s.HasPermission(2))
                     // /tp <x> <y> <z> [yaw] [pitch]
                     .Then(Commands.Argument("x", RelativeCoordArgumentType.Coord())
@@ -50,7 +50,7 @@ namespace ZanJhat.Core
                         .Then(Commands.Argument("destination", EntitySelectorArgumentType.Entities())
                             .Executes(ctx => DoTeleportToEntity(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), EntitySelectorArgumentType.GetSelector(ctx, "destination"))))));
 
-            Commands.RegisterAlias(dispatcher, "teleport", tpNode);
+            Commands.RegisterAlias(dispatcher, "tp", teleportNode);
         }
 
         private static int DoTeleportCoords(CommandContext<CommandSource> ctx, EntitySelector selector, float? yaw, float? pitch)
@@ -117,13 +117,12 @@ namespace ZanJhat.Core
 
         private static void RegisterPosition(CommandDispatcher<CommandSource> dispatcher)
         {
-            LiteralCommandNode<CommandSource> posNode = dispatcher.Register(
+            dispatcher.Register(
                 Commands.Literal("pos", "Xem tọa độ hiện tại của nguồn hoặc mục tiêu.")
                     .Executes(ctx => ShowPos(ctx.Source, EntitySelector.Self))
                     .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
                         .Executes(ctx => ShowPos(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets")))));
 
-            Commands.RegisterAlias(dispatcher, "position", posNode);
         }
 
         private static int ShowPos(CommandSource source, EntitySelector selector)
@@ -302,15 +301,14 @@ namespace ZanJhat.Core
 
         private static void RegisterDamageTool(CommandDispatcher<CommandSource> dispatcher)
         {
-            LiteralCommandNode<CommandSource> datNode = dispatcher.Register(
-                Commands.Literal("dat", "Gây hỏng hoặc sửa chữa công cụ đang cầm trên tay.")
+            dispatcher.Register(
+                Commands.Literal("damagetool", "Gây hỏng hoặc sửa chữa công cụ đang cầm trên tay.")
                     .Requires(s => s.HasPermission(2))
                     .Executes(ctx => DoDamageTool(ctx.Source, 1, repair: false))
                     .Then(Commands.Literal("repair").Executes(ctx => DoDamageTool(ctx.Source, 0, repair: true)))
                     .Then(Commands.Argument("count", IntegerArgumentType.Integer(0, 100000))
                         .Executes(ctx => DoDamageTool(ctx.Source, IntegerArgumentType.GetInteger(ctx, "count"), repair: false))));
 
-            Commands.RegisterAlias(dispatcher, "damagetool", datNode);
         }
 
         private static int DoDamageTool(CommandSource source, int count, bool repair)
@@ -352,14 +350,13 @@ namespace ZanJhat.Core
 
         private static void RegisterDevMode(CommandDispatcher<CommandSource> dispatcher)
         {
-            LiteralCommandNode<CommandSource> dmNode = dispatcher.Register(
-                Commands.Literal("dm", "Bật, tắt hoặc đảo trạng thái chế độ phát triển (DevMode).")
+            dispatcher.Register(
+                Commands.Literal("devmode", "Bật, tắt hoặc đảo trạng thái chế độ phát triển (DevMode).")
                     .Requires(s => s.HasPermission(2))
                     .Executes(ctx => SetDevMode(ctx.Source, !CoreSettingsManager.DevMode))
                     .Then(Commands.Argument("enable", BoolArgumentType.Bool())
                         .Executes(ctx => SetDevMode(ctx.Source, BoolArgumentType.GetBool(ctx, "enable")))));
 
-            Commands.RegisterAlias(dispatcher, "devmode", dmNode);
         }
 
         private static int SetDevMode(CommandSource source, bool enable)

@@ -5,43 +5,14 @@ using Game;
 namespace ZanJhat.Core
 {
     /// <summary>
-    /// Nhóm lệnh quản lý túi đồ thuần Mojang Brigadier 1.3.11:
-    /// <c>/inv give</c> (alias <c>/give</c>), <c>/inv clear</c>, <c>/inv list</c>, <c>/inv slot info</c>.
+    /// Nhóm lệnh quản lý túi đồ chuẩn Mojang Brigadier 1.3.11:
+    /// <c>/give</c>, <c>/clear</c> (chuẩn Minecraft), cùng tiện ích SC2 <c>/inv list</c>, <c>/inv slot info</c>.
     /// </summary>
     public sealed class InventoryCommands : ICommandRegistrar
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
-            LiteralCommandNode<CommandSource> invNode = dispatcher.Register(
-                Commands.Literal("inv", "Quản lý túi đồ của người chơi.")
-                    .Requires(s => s.HasPermission(2))
-                    .Then(Commands.Literal("give")
-                        .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
-                            .Then(Commands.Argument("block", BlockArgumentType.Block())
-                                .Executes(ctx => DoGive(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), 1, 0))
-                                .Then(Commands.Argument("count", IntegerArgumentType.Integer(1, 9999))
-                                    .Executes(ctx => DoGive(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), IntegerArgumentType.GetInteger(ctx, "count"), 0))
-                                    .Then(Commands.Argument("data", IntegerArgumentType.Integer(0, 65535))
-                                        .Executes(ctx => DoGive(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), IntegerArgumentType.GetInteger(ctx, "count"), IntegerArgumentType.GetInteger(ctx, "data"))))))))
-                    .Then(Commands.Literal("clear")
-                        .Executes(ctx => DoClear(ctx.Source, EntitySelector.Self, null))
-                        .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
-                            .Executes(ctx => DoClear(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), null))
-                            .Then(Commands.Argument("slot", IntegerArgumentType.Integer(0, 64))
-                                .Executes(ctx => DoClear(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), IntegerArgumentType.GetInteger(ctx, "slot"))))))
-                    .Then(Commands.Literal("list")
-                        .Executes(ctx => DoList(ctx.Source, EntitySelector.Self))
-                        .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
-                            .Executes(ctx => DoList(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets")))))
-                    .Then(Commands.Literal("slot")
-                        .Then(Commands.Literal("info")
-                            .Executes(ctx => DoSlotInfo(ctx.Source, null))
-                            .Then(Commands.Argument("slot", IntegerArgumentType.Integer(0, 64))
-                                .Executes(ctx => DoSlotInfo(ctx.Source, IntegerArgumentType.GetInteger(ctx, "slot")))))));
-
-            Commands.RegisterAlias(dispatcher, "inventory", invNode);
-
-            // Alias /give chuẩn Minecraft: /give <targets> <block> [count] [data]
+            // /give <targets> <block> [count] [data] (chuẩn Minecraft)
             dispatcher.Register(
                 Commands.Literal("give", "Cấp vật phẩm/block vào túi đồ người chơi (chuẩn Minecraft).")
                     .Requires(s => s.HasPermission(2))
@@ -52,6 +23,32 @@ namespace ZanJhat.Core
                                 .Executes(ctx => DoGive(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), IntegerArgumentType.GetInteger(ctx, "count"), 0))
                                 .Then(Commands.Argument("data", IntegerArgumentType.Integer(0, 65535))
                                     .Executes(ctx => DoGive(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), IntegerArgumentType.GetInteger(ctx, "count"), IntegerArgumentType.GetInteger(ctx, "data"))))))));
+
+            // /clear [targets] [block] [maxCount] (chuẩn Minecraft)
+            dispatcher.Register(
+                Commands.Literal("clear", "Xóa vật phẩm trong túi đồ người chơi (chuẩn Minecraft).")
+                    .Requires(s => s.HasPermission(2))
+                    .Executes(ctx => DoClear(ctx.Source, EntitySelector.Self, null, -1))
+                    .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
+                        .Executes(ctx => DoClear(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), null, -1))
+                        .Then(Commands.Argument("block", BlockArgumentType.Block())
+                            .Executes(ctx => DoClear(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), -1))
+                            .Then(Commands.Argument("maxCount", IntegerArgumentType.Integer(0))
+                                .Executes(ctx => DoClear(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), IntegerArgumentType.GetInteger(ctx, "maxCount")))))));
+
+            // Tiện ích kiểm tra túi đồ SC2
+            dispatcher.Register(
+                Commands.Literal("inv", "Kiểm tra danh sách và chi tiết ô túi đồ của người chơi.")
+                    .Requires(s => s.HasPermission(2))
+                    .Then(Commands.Literal("list")
+                        .Executes(ctx => DoList(ctx.Source, EntitySelector.Self))
+                        .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
+                            .Executes(ctx => DoList(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets")))))
+                    .Then(Commands.Literal("slot")
+                        .Then(Commands.Literal("info")
+                            .Executes(ctx => DoSlotInfo(ctx.Source, null))
+                            .Then(Commands.Argument("slot", IntegerArgumentType.Integer(0, 64))
+                                .Executes(ctx => DoSlotInfo(ctx.Source, IntegerArgumentType.GetInteger(ctx, "slot")))))));
         }
 
         private static int GetWritableSlotsCount(IInventory inv) =>
@@ -90,36 +87,66 @@ namespace ZanJhat.Core
             return totalGiven;
         }
 
-        private static int DoClear(CommandSource source, EntitySelector selector, int? slot)
+        private static int DoClear(CommandSource source, EntitySelector selector, Block filterBlock, int maxCount)
         {
             List<ComponentPlayer> players = selector.ResolvePlayers(source);
             if (players.Count == 0) throw new CommandException($"No target player found for '{selector}'.");
 
-            int removedTotal = 0;
+            bool testOnly = maxCount == 0;
+            int totalAffected = 0;
+
             foreach (ComponentPlayer player in players)
             {
                 IInventory inv = player.ComponentMiner?.Inventory;
                 if (inv == null) continue;
 
-                if (slot.HasValue)
+                int remainingLimit = maxCount;
+                int playerAffected = 0;
+                int slotsCount = GetWritableSlotsCount(inv);
+
+                for (int i = 0; i < slotsCount; i++)
                 {
-                    int s = slot.Value;
-                    if (s < 0 || s >= inv.SlotsCount) throw new CommandException($"Slot {s} out of range.");
-                    int cnt = inv.GetSlotCount(s);
-                    if (cnt > 0) { inv.RemoveSlotItems(s, cnt); removedTotal += cnt; }
-                }
-                else
-                {
-                    int slotsCount = GetWritableSlotsCount(inv);
-                    for (int i = 0; i < slotsCount; i++)
+                    int cnt = inv.GetSlotCount(i);
+                    if (cnt <= 0) continue;
+
+                    if (filterBlock != null)
                     {
-                        int cnt = inv.GetSlotCount(i);
-                        if (cnt > 0) { inv.RemoveSlotItems(i, cnt); removedTotal += cnt; }
+                        int val = inv.GetSlotValue(i);
+                        if (Terrain.ExtractContents(val) != filterBlock.BlockIndex)
+                            continue;
+                    }
+
+                    if (testOnly)
+                    {
+                        playerAffected += cnt;
+                        continue;
+                    }
+
+                    int toRemove = remainingLimit < 0 ? cnt : Math.Min(cnt, remainingLimit);
+                    if (toRemove > 0)
+                    {
+                        inv.RemoveSlotItems(i, toRemove);
+                        playerAffected += toRemove;
+                        if (remainingLimit > 0)
+                        {
+                            remainingLimit -= toRemove;
+                            if (remainingLimit <= 0) break;
+                        }
                     }
                 }
-                source.Console?.WriteSuccess($"Cleared inventory for {player.PlayerData?.Name ?? "Player"}.");
+
+                totalAffected += playerAffected;
+                string playerName = player.PlayerData?.Name ?? "Player";
+                if (testOnly)
+                    source.Console?.WriteInfo($"Found {playerAffected} matching item(s) on {playerName}.");
+                else
+                    source.Console?.WriteSuccess($"Removed {playerAffected} item(s) from {playerName}.");
             }
-            return removedTotal;
+
+            if (totalAffected == 0)
+                throw new CommandException("No items were found to clear.");
+
+            return totalAffected;
         }
 
         private static int DoList(CommandSource source, EntitySelector selector)

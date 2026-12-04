@@ -17,7 +17,7 @@ Hệ thống Command của **ZanJhat Core** (namespace gốc duy nhất `ZanJhat
 ### 1.1. Tầng tích hợp với Survivalcraft 2
 1. `Managers/CommandManager.cs`: Khởi tạo `CommandDispatcher<CommandSource>`, tự động quét mọi lớp triển khai `ICommandRegistrar` trong `ZanJhatCore` và toàn bộ mod trong `ModsManager.Dlls`.
 2. `Component/ComponentConsole.cs`: Component trên người chơi, gửi lệnh vào `SubsystemConsole` và mở `ConsoleDialog`.
-3. `Subsystem/SubsystemConsole.cs`: Quản lý log (`m_logs`), lịch sử (`CommandHistory`), bí danh (`Aliases`), biến phiên (`EnvironmentVariables`), tách chuỗi lệnh (`;`/`&&`), nội suy `$var`, gọi `CommandManager.Dispatcher.Execute(...)`, phát hook `CommandExecuting`/`CommandExecuted`, và cung cấp `ExecuteCommandBlock(...)` / `ExecuteCommandFromSource(...)`.
+3. `Subsystem/SubsystemConsole.cs`: Quản lý log (`m_logs`), lịch sử (`CommandHistory`), tách chuỗi lệnh (`;`/`&&`), gọi `CommandManager.Dispatcher.Execute(...)`, phát hook `CommandExecuting`/`CommandExecuted`, và cung cấp `ExecuteCommandBlock(...)` / `ExecuteCommandFromSource(...)`.
 4. `Dialog/ConsoleDialog.cs`: Hộp thoại Console hiển thị RichText đa màu và lấy gợi ý trực tiếp từ `CommandManager.Dispatcher.GetCompletionSuggestions(...)`.
 
 ### 1.2. Tầng lõi Mojang Brigadier 1.3.11 (`ZanJhatCore/Command/Engine/`)
@@ -38,11 +38,11 @@ Hệ thống Command của **ZanJhat Core** (namespace gốc duy nhất `ZanJhat
 
 ### 1.3. Các nhóm lệnh tích hợp sẵn (`ZanJhatCore/Command/`)
 - `BuiltInCommands/ExecuteCommand.cs`: `/execute as|at|positioned|rotated|if|unless|run ...`
-- `BuiltInCommands/HelpCommand.cs`: `/help [command]` (alias `/?`)
+- `BuiltInCommands/HelpCommand.cs`: `/help [command]`
 - `BuiltInCommands/WorldCommands.cs`: `/setblock`, `/fill`, `/summon`, `/kill`, `/time`, `/gamemode` (tự lưu/đóng/tải lại thế giới, kèm nhánh `noreload`, alias `/gm`)
-- `BuiltInCommands/PlayerCommands.cs`: `/tp` (alias `/teleport`), `/pos` (alias `/position`), `/heal`, `/effect`, `/dat` (alias `/damagetool`), `/dm` (alias `/devmode`)
-- `BuiltInCommands/SystemCommands.cs`: `/clear` (alias `/cls`), `/echo`, `/alias`, `/env`, `/history`
-- `InventoryCommand/InventoryCommands.cs`: `/inv give|clear|list|slot info` (aliases `/inventory`, `/give`)
+- `BuiltInCommands/PlayerCommands.cs`: `/teleport` (alias `/tp`), `/pos`, `/heal`, `/effect`, `/damagetool`, `/devmode`
+- `BuiltInCommands/SystemCommands.cs`: `/say`, `/clearlog`, `/history`
+- `InventoryCommand/InventoryCommands.cs`: `/give`, `/clear` (chuẩn Minecraft), `/inv list|slot info`
 - `ExportCommand/ExportCommands.cs`: `/export blocks|furniture`
 
 ---
@@ -51,7 +51,7 @@ Hệ thống Command của **ZanJhat Core** (namespace gốc duy nhất `ZanJhat
 
 1. **Khởi tạo**: `CommandManager.Initialize()` tạo `CommandDispatcher<CommandSource>` và tự động quét mọi lớp triển khai `ICommandRegistrar` trong `ZanJhatCore` cùng `ModsManager.Dlls`.
 2. **Gợi ý trực tiếp**: Khi gõ `/` trong `ConsoleDialog`, hộp thoại gọi `CommandManager.Dispatcher.Parse(body, source)` rồi `GetCompletionSuggestions(parse, body.Length)` để dựng thanh nút gợi ý theo đúng ngữ cảnh con trỏ.
-3. **Tiền xử lý tại `SubsystemConsole`**: Tách chuỗi lệnh nối tiếp (`;` / `&&`), mở rộng biến `$var` và `Aliases`, gọi hook `CommandExecuting`. Tạo `CommandBlockConsole` (nếu từ Command Block hoặc `Silent`) hoặc `SurvivalcraftConsole` (nếu từ người chơi).
+3. **Tiền xử lý tại `SubsystemConsole`**: Tách chuỗi lệnh nối tiếp (`;` / `&&`), gọi hook `CommandExecuting`. Tạo `CommandBlockConsole` (nếu từ Command Block hoặc `Silent`) hoặc `SurvivalcraftConsole` (nếu từ người chơi).
 4. **Thực thi trên `CommandDispatcher`**: Phân tích thành `ParseResults` -> trải phẳng qua `ContextChain.TryFlatten` -> chạy toàn bộ `Modifiers` (`Redirect`/`Fork`) -> chạy `Executable` và trả về `int` làm `SuccessCount`.
 5. **Trả kết quả**: Đóng gói `CommandExecutionResult(Success, SuccessCount, ExitCode, LastOutput, ErrorOutput)`, gọi `source.NotifyResult(result)` và phát sự kiện `SubsystemConsole.CommandExecuted`.
 
@@ -70,14 +70,14 @@ namespace MyMod
     {
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
-            var node = dispatcher.Register(
+            LiteralCommandNode<CommandSource> node = dispatcher.Register(
                 Commands.Literal("healme", "Hồi máu nhanh cho mục tiêu.")
                     .Requires(src => src.HasPermission(2))
                     .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
                         .Executes(ctx =>
                         {
-                            var players = EntitySelectorArgumentType.GetSelector(ctx, "targets").ResolvePlayers(ctx.Source);
-                            foreach (var p in players) p.ComponentHealth?.Heal(1f);
+                            List<ComponentPlayer> players = EntitySelectorArgumentType.GetSelector(ctx, "targets").ResolvePlayers(ctx.Source);
+                            foreach (ComponentPlayer p in players) p.ComponentHealth?.Heal(1f);
                             ctx.Source.Console?.WriteSuccess($"Đã hồi máu cho {players.Count} người chơi.");
                             return players.Count; // Trả trực tiếp SuccessCount cho Command Block
                         })));
