@@ -2,7 +2,7 @@
     <!-- Nền đen trong suốt phủ toàn màn hình giống Minecraft Bedrock -->
     <RectangleWidget FillColor="0, 0, 0, 145" OutlineColor="0, 0, 0, 0" />
 
-    <StackPanelWidget Direction="Vertical" Size="Infinity, Infinity">
+    <StackPanelWidget Direction="Vertical">
         <!-- Thanh tiêu đề trên cùng kiểu Minecraft -->
         <CanvasWidget Size="Infinity, 48">
             <RectangleWidget FillColor="198, 198, 198, 240" OutlineColor="85, 85, 85, 255" OutlineThickness="2" />
@@ -35,7 +35,7 @@
         <!-- Thanh nhập lệnh dưới cùng kiểu Minecraft Bedrock -->
         <CanvasWidget Size="Infinity, 58">
             <RectangleWidget FillColor="35, 35, 35, 225" OutlineColor="0, 0, 0, 220" OutlineThickness="1" />
-            <StackPanelWidget Direction="Horizontal" Size="Infinity, Infinity" Margin="4, 0">
+            <StackPanelWidget Direction="Horizontal" Margin="4, 0">
                 <BevelledButtonWidget Name="HistoryPrevButton" Text="^" Size="58, 58" FontScale="1.0" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <BevelledButtonWidget Name="HistoryNextButton" Text="v" Size="58, 58" FontScale="0.7" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <BevelledButtonWidget Name="QCButton" Text="/" Size="58, 58" FontScale="1.15" HorizontalAlignment="Center" VerticalAlignment="Center" />
