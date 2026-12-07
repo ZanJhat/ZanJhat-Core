@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Engine;
 using Engine.Graphics;
 using Engine.Media;
@@ -24,7 +24,6 @@ namespace ZanJhat.Core
         public float Time
         {
             set => m_time.SetValue(value);
-
         }
 
         public TechHUDBackgroundShader()
@@ -47,24 +46,31 @@ namespace ZanJhat.Core
 
     public class TechHUDBackgroundBatch2D : FlatBatch2D
     {
-        public static TechHUDBackgroundShader Shader = new();
+        private static TechHUDBackgroundShader s_shader;
 
-        public new void Flush(bool clearAfterFlush = true)
+        public static TechHUDBackgroundShader Shader => s_shader ??= new TechHUDBackgroundShader();
+
+        public override void Flush(Matrix matrix, Vector4 color, bool clearAfterFlush = true)
         {
             Display.DepthStencilState = base.DepthStencilState;
             Display.RasterizerState = base.RasterizerState;
             Display.BlendState = base.BlendState;
-            FlushWithCurrentState2(clearAfterFlush);
+            FlushWithCurrentState(matrix, clearAfterFlush);
         }
 
-        public void FlushWithCurrentState2(bool clearAfterFlush = true)
+        public void FlushWithCurrentState(Matrix matrix, bool clearAfterFlush = true)
         {
-            // Sử dụng Display.Viewport để luôn lấy đúng độ phân giải màn hình hiện tại
-            Shader.RenderSize = new Vector2(Display.Viewport.Width, Display.Viewport.Height);
+            if (IsEmpty())
+            {
+                return;
+            }
 
-            Shader.Time = (float)(DateTime.Now.ToOADate() % 1.0 * 24.0 * 60.0 * 60.0 % 600.0);
-            Shader.Transforms.World[0] = PrimitivesRenderer2D.ViewportMatrix();
-            FlushWithDeviceState(Shader, clearAfterFlush);
+            TechHUDBackgroundShader shader = Shader;
+            // Sử dụng Display.Viewport để luôn lấy đúng độ phân giải màn hình hiện tại
+            shader.RenderSize = new Vector2(Display.Viewport.Width, Display.Viewport.Height);
+            shader.Time = (float)(Engine.Time.FrameStartTime % 600.0);
+            shader.Transforms.World[0] = matrix;
+            FlushWithDeviceState(shader, clearAfterFlush);
         }
     }
 

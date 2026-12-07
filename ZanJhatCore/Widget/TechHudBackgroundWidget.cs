@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Engine;
 using Engine.Graphics;
 using Game;
@@ -9,25 +9,10 @@ namespace ZanJhat.Core
     {
         public Vector2 m_position;
         public TechHUDBackgroundRenderer2D TechHUDBackgroundRenderer2D = new();
-        public RenderTarget2D m_defaultRT = new RenderTarget2D(1920, 1080, 1, ColorFormat.Rgba8888, DepthFormat.Depth24Stencil8);
 
         private float m_scannerStartTime = 0f;
         private Vector2 m_scannerPos = Vector2.Zero;
         private float m_prevDt;
-
-        public TechHUDBackgroundWidget()
-        {
-            TechHUDBackgroundBatch2D techHUDBackgroundBatch2D = TechHUDBackgroundRenderer2D.FlatBatch(1);
-            Vector2 zero = Vector2.Zero;
-            Vector2 corner = new Vector2(m_defaultRT.Width, m_defaultRT.Height);
-            techHUDBackgroundBatch2D.QueueQuad(zero, corner, 0f, Color.Transparent);
-            techHUDBackgroundBatch2D.TransformLines(base.GlobalTransform, techHUDBackgroundBatch2D.TriangleVertices.Count);
-            techHUDBackgroundBatch2D.TransformTriangles(base.GlobalTransform, techHUDBackgroundBatch2D.TriangleVertices.Count);
-            RenderTarget2D renderTarget = Display.RenderTarget;
-            Display.RenderTarget = m_defaultRT;
-            techHUDBackgroundBatch2D.Flush();
-            Display.RenderTarget = renderTarget;
-        }
 
         public override void MeasureOverride(Vector2 parentAvailableSize)
         {
@@ -42,17 +27,27 @@ namespace ZanJhat.Core
 
         public void DrawImage(DrawContext dc)
         {
+            if (base.ActualSize.X <= 0f || base.ActualSize.Y <= 0f)
+            {
+                return;
+            }
+
             TechHUDBackgroundBatch2D techHUDBackgroundBatch2D = TechHUDBackgroundRenderer2D.FlatBatch(1);
-            Vector2 zero2 = Vector2.Zero;
-            Vector2 corner = base.GlobalBounds.Size();
-            techHUDBackgroundBatch2D.QueueQuad(zero2, corner, 0f, Color.Transparent);
-            techHUDBackgroundBatch2D.TransformLines(base.GlobalTransform, techHUDBackgroundBatch2D.TriangleVertices.Count);
-            techHUDBackgroundBatch2D.TransformTriangles(base.GlobalTransform, techHUDBackgroundBatch2D.TriangleVertices.Count);
+            int triCountStart = techHUDBackgroundBatch2D.TriangleVertices.Count;
+            techHUDBackgroundBatch2D.QueueQuad(Vector2.Zero, base.ActualSize, 0f, Color.Transparent);
+            techHUDBackgroundBatch2D.TransformTriangles(base.GlobalTransform, triCountStart);
             techHUDBackgroundBatch2D.Flush();
         }
 
         public void DrawDetailedUiPanels(DrawContext dc)
         {
+            float w = base.ActualSize.X;
+            float h = base.ActualSize.Y;
+            if (w <= 0f || h <= 0f)
+            {
+                return;
+            }
+
             FlatBatch2D flatBatch = dc.PrimitivesRenderer2D.FlatBatch(1, DepthStencilState.None, null, BlendState.AlphaBlend);
             FontBatch2D fontBatch = dc.PrimitivesRenderer2D.FontBatch();
 
@@ -66,8 +61,6 @@ namespace ZanJhat.Core
             Color cyanGlow = new Color(0f, 0.8f, 1f, 1f);
             Color orange = new Color(1f, 0.4f, 0f, 1f);
 
-            float w = base.ActualSize.X;
-            float h = base.ActualSize.Y;
             Vector2 center = new Vector2(w * 0.5f, h * 0.5f);
 
             float coreRadius = h * 0.2f;
@@ -332,6 +325,10 @@ namespace ZanJhat.Core
             float len2 = MathF.Abs(mid2.Y - mid1.Y);
             float len3 = MathF.Abs(end.X - mid2.X);
             float totalLength = len1 + len2 + len3;
+            if (totalLength <= 0.001f)
+            {
+                return;
+            }
 
             float pulse = (t * 220f) % totalLength;
             float streakLen = 60f;
