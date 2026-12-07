@@ -1,22 +1,9 @@
-﻿using Engine;
-using Engine.Graphics;
-using Engine.Media;
-using Engine.Serialization;
-using GameEntitySystem;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Xml.Linq;
-using TemplatesDatabase;
-using System.IO;
-using System.Text;
-using XmlUtilities;
+using Engine;
 using Game;
 
 namespace ZanJhat.Core
 {
-    public class FluEffect : Effect
+    public class FluEffect : VanillaSyncEffect
     {
         public override string Name => "Flu";
         public override string IconPath => "Textures/Effects/Flu";
@@ -28,25 +15,12 @@ namespace ZanJhat.Core
         {
         }
 
-        public override void Update(float dt)
-        {
-            if (ComponentFlu == null || !ComponentFlu.HasFlu)
-                EndTime = SubsystemGameInfo.TotalElapsedGameTime;
-        }
+        protected override bool HasVanillaComponent => ComponentFlu != null;
 
-        public override bool OnEffectDispelled(double currentTime)
+        protected override float VanillaRemaining
         {
-            if (ComponentFlu != null && ComponentFlu.HasFlu)
-            {
-                ComponentFlu.m_fluDuration = 0f;
-                return true;
-            }
-            return false;
-        }
-
-        public override void Merge(Effect effect, double currentTime)
-        {
-            EndTime = effect.EndTime;
+            get => ComponentFlu.m_fluDuration;
+            set => ComponentFlu.m_fluDuration = value;
         }
     }
 }

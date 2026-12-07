@@ -241,6 +241,15 @@ namespace ZanJhat.Core
                 StartTime = currentTime;
             }
 
+            MergeFlags(effect);
+        }
+
+        // Gộp các cờ hiển thị; dùng chung cho Merge() của các lớp con ghi đè hoàn toàn logic thời gian (Level/Stack)
+        protected void MergeFlags(Effect effect)
+        {
+            if (effect == null)
+                return;
+
             ShowIcon = effect.ShowIcon;
             ShowParticles = effect.ShowParticles;
             if (!effect.IsAmbient)

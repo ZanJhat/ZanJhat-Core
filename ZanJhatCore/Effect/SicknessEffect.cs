@@ -1,23 +1,9 @@
-﻿using Engine;
-using Engine.Graphics;
-using Engine.Media;
-using Engine.Serialization;
-using GameEntitySystem;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Xml.Linq;
-using System.Globalization;
-using TemplatesDatabase;
-using System.IO;
-using System.Text;
-using XmlUtilities;
+using Engine;
 using Game;
 
 namespace ZanJhat.Core
 {
-    public class SicknessEffect : Effect
+    public class SicknessEffect : VanillaSyncEffect
     {
         public override string Name => "Sickness";
         public override string IconPath => "Textures/Effects/Sickness";
@@ -29,26 +15,12 @@ namespace ZanJhat.Core
         {
         }
 
-        public override void Update(float dt)
-        {
-            if (ComponentSickness == null || !ComponentSickness.IsSick)
-                EndTime = SubsystemGameInfo.TotalElapsedGameTime;
-        }
+        protected override bool HasVanillaComponent => ComponentSickness != null;
 
-        public override bool OnEffectDispelled(double currentTime)
+        protected override float VanillaRemaining
         {
-            if (ComponentSickness != null && ComponentSickness.IsSick)
-            {
-                ComponentSickness.m_sicknessDuration = 0f;
-                return true;
-            }
-
-            return false;
-        }
-
-        public override void Merge(Effect effect, double currentTime)
-        {
-            EndTime = effect.EndTime;
+            get => ComponentSickness.m_sicknessDuration;
+            set => ComponentSickness.m_sicknessDuration = value;
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using Engine.Media;
 using Engine.Serialization;
@@ -35,6 +35,18 @@ namespace ZanJhat.Core
             if (!(effect is LevelEffect levelEffect))
                 return;
 
+            MergeFlags(levelEffect);
+
+            // Thời lượng vô hạn: tránh các phép tính Infinity (Infinity / 2^n, Infinity + x) làm hỏng EndTime
+            if (IsInfinite || levelEffect.IsInfinite)
+            {
+                IsInfinite = true;
+                EndTime = double.PositiveInfinity;
+                CurrentLevel = MathUtils.Clamp(MathUtils.Max(CurrentLevel, levelEffect.CurrentLevel), 1, MaximumLevel);
+                StartTime = currentTime;
+                return;
+            }
+
             double oldRemaining = MathUtils.Max(0.0, EndTime - currentTime);
             double newRemaining = MathUtils.Max(0.0, levelEffect.EndTime - currentTime);
 
@@ -43,8 +55,7 @@ namespace ZanJhat.Core
                 int differenceLevel = levelEffect.CurrentLevel - CurrentLevel;
                 double bonusTime = oldRemaining / (double)Math.Pow(2, differenceLevel);
                 EndTime = levelEffect.EndTime + bonusTime;
-                CurrentLevel = levelEffect.CurrentLevel;
-
+                CurrentLevel = MathUtils.Clamp(levelEffect.CurrentLevel, 1, MaximumLevel);
             }
             else if (CurrentLevel == levelEffect.CurrentLevel)
             {
@@ -69,7 +80,7 @@ namespace ZanJhat.Core
         public override void Load(ValuesDictionary valuesDictionary)
         {
             base.Load(valuesDictionary);
-            CurrentLevel = valuesDictionary.GetValue<int>("CurrentLevel", 1);
+            CurrentLevel = MathUtils.Clamp(valuesDictionary.GetValue<int>("CurrentLevel", 1), 1, MaximumLevel);
         }
     }
 }

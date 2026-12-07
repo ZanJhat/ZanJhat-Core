@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using Engine.Media;
 using Engine.Serialization;
@@ -57,19 +57,30 @@ namespace ZanJhat.Core
             if (!(effect is StackEffect stackEffect))
                 return;
 
+            MergeFlags(stackEffect);
+
+            // Cộng dồn stack (nếu còn chỗ) trước, độc lập với thời lượng
+            int oldStack = CurrentStack;
+            int newStack = CurrentStack < MaximumStack
+                ? MathUtils.Min(CurrentStack + stackEffect.CurrentStack, MaximumStack)
+                : CurrentStack;
+            int actualAdded = newStack - oldStack;
+            CurrentStack = newStack;
+
+            // Thời lượng vô hạn: không được nhân/chia với Infinity (Infinity * 0 = NaN)
+            if (IsInfinite || stackEffect.IsInfinite)
+            {
+                IsInfinite = true;
+                EndTime = double.PositiveInfinity;
+                StartTime = currentTime;
+                return;
+            }
+
             double oldRemaining = MathUtils.Max(0.0, EndTime - currentTime);
             double newRemaining = MathUtils.Max(0.0, stackEffect.EndTime - currentTime);
 
-            if (CurrentStack < MaximumStack)
+            if (actualAdded > 0)
             {
-                int oldStack = CurrentStack;
-                int addedStack = stackEffect.CurrentStack;
-
-                int newStack = MathUtils.Min(CurrentStack + addedStack, MaximumStack);
-                int actualAdded = newStack - oldStack;
-
-                CurrentStack = newStack;
-
                 double totalRemaining = (oldRemaining * oldStack) + (newRemaining * actualAdded);
                 double averageRemaining = totalRemaining / CurrentStack;
 
@@ -92,7 +103,7 @@ namespace ZanJhat.Core
         public override void Load(ValuesDictionary valuesDictionary)
         {
             base.Load(valuesDictionary);
-            CurrentStack = valuesDictionary.GetValue<int>("CurrentStack", 1);
+            CurrentStack = MathUtils.Clamp(valuesDictionary.GetValue<int>("CurrentStack", 1), 1, MaximumStack);
         }
     }
 }

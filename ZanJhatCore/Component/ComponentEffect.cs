@@ -301,20 +301,22 @@ namespace ZanJhat.Core
             }
         }
 
-        // Đồng bộ các component trạng thái vanilla của SC2 (Sickness, Flu, OnFire, Stun) vào vòng đời Effect
+        // Đồng bộ các component trạng thái vanilla của SC2 (Sickness, Flu, OnFire, Stun) vào vòng đời Effect.
+        // Chỉ tạo Effect khi nó chưa tồn tại; việc cập nhật EndTime mỗi frame do VanillaSyncEffect.Update() tự làm
+        // (không cấp phát object mới, không đi qua Merge/MarkGuiDirty nên HUD không bị dựng lại liên tục).
         public virtual void UpdateBaseEffect()
         {
-            if (m_componentSickness != null && m_componentSickness.IsSick)
-                AddEffect(new SicknessEffect(this, m_componentSickness.m_sicknessDuration));
+            if (m_componentSickness != null && m_componentSickness.IsSick && !HasEffect<SicknessEffect>())
+                AddEffect(new SicknessEffect(this, VanillaSyncEffect.ToDuration(m_componentSickness.m_sicknessDuration)));
 
-            if (m_componentFlu != null && m_componentFlu.HasFlu)
-                AddEffect(new FluEffect(this, m_componentFlu.m_fluDuration));
+            if (m_componentFlu != null && m_componentFlu.HasFlu && !HasEffect<FluEffect>())
+                AddEffect(new FluEffect(this, VanillaSyncEffect.ToDuration(m_componentFlu.m_fluDuration)));
 
-            if (m_componentOnFire != null && m_componentOnFire.IsOnFire)
-                AddEffect(new OnFireEffect(this, m_componentOnFire.m_fireDuration));
+            if (m_componentOnFire != null && m_componentOnFire.IsOnFire && !HasEffect<OnFireEffect>())
+                AddEffect(new OnFireEffect(this, VanillaSyncEffect.ToDuration(m_componentOnFire.m_fireDuration)));
 
-            if (m_componentLocomotion != null && m_componentLocomotion.StunTime > 0f)
-                AddEffect(new StunEffect(this, m_componentLocomotion.StunTime));
+            if (m_componentLocomotion != null && m_componentLocomotion.StunTime > 0f && !HasEffect<StunEffect>())
+                AddEffect(new StunEffect(this, VanillaSyncEffect.ToDuration(m_componentLocomotion.StunTime)));
         }
 
         public override void OnEntityRemoved()
