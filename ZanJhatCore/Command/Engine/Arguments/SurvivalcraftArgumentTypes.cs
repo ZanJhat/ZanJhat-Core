@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Engine;
 using Game;
 using GameEntitySystem;
+using TemplatesDatabase;
 
 namespace ZanJhat.Core
 {
@@ -422,6 +423,18 @@ namespace ZanJhat.Core
             return players;
         }
 
+        // Khớp nếu template của entity kế thừa (trực tiếp hoặc gián tiếp) từ template tên "typeName", ví dụ Wolf_Gray -> Wolf.
+        private static bool InheritsFromTemplate(Entity entity, string typeName)
+        {
+            DatabaseObject current = entity.ValuesDictionary?.DatabaseObject;
+            for (int depth = 0; current != null && depth < 32; depth++)
+            {
+                if (string.Equals(current.Name, typeName, StringComparison.OrdinalIgnoreCase)) return true;
+                current = current.EffectiveInheritanceParent;
+            }
+            return false;
+        }
+
         private bool MatchesFilters(Entity entity, Vector3 origin)
         {
             if (MinDistance.HasValue || MaxDistance.HasValue)
@@ -442,7 +455,7 @@ namespace ZanJhat.Core
                     string.Equals(templateName, TypeFilter, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(displayName, TypeFilter, StringComparison.OrdinalIgnoreCase) ||
                     (isPlayer && string.Equals(TypeFilter, "player", StringComparison.OrdinalIgnoreCase)) ||
-                    templateName.StartsWith(TypeFilter + "_", StringComparison.OrdinalIgnoreCase);
+                    InheritsFromTemplate(entity, TypeFilter);
 
                 if (NegateType ? matched : !matched) return false;
             }
