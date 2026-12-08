@@ -442,7 +442,7 @@ namespace ZanJhat.Core
                     string.Equals(templateName, TypeFilter, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(displayName, TypeFilter, StringComparison.OrdinalIgnoreCase) ||
                     (isPlayer && string.Equals(TypeFilter, "player", StringComparison.OrdinalIgnoreCase)) ||
-                    templateName.Contains(TypeFilter, StringComparison.OrdinalIgnoreCase);
+                    templateName.StartsWith(TypeFilter + "_", StringComparison.OrdinalIgnoreCase);
 
                 if (NegateType ? matched : !matched) return false;
             }

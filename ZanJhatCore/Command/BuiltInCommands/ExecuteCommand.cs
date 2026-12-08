@@ -118,6 +118,7 @@ namespace ZanJhat.Core
             int x = RelativeCoordArgumentType.GetCoord(ctx, "x").ResolveCell(o.X);
             int y = RelativeCoordArgumentType.GetCoord(ctx, "y").ResolveCell(o.Y);
             int z = RelativeCoordArgumentType.GetCoord(ctx, "z").ResolveCell(o.Z);
+            if (y < 0 || y > 255 || terrain.Terrain.GetChunkAtCell(x, z) == null) return false; // chunk chưa tải
             Block expected = BlockArgumentType.GetBlock(ctx, "block");
             return Terrain.ExtractContents(terrain.Terrain.GetCellValue(x, y, z)) == expected.BlockIndex;
         }
