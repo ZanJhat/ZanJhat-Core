@@ -27,16 +27,10 @@ namespace ZanJhat.Core
             m_subsystemCommandBlock = SubsystemElectricity.Project.FindSubsystem<SubsystemCommandBlockBehavior>(true);
         }
 
-        public override void OnAdded()
-        {
-            bool isPowered = CalculateHighInputsCount() > 0;
-            m_subsystemCommandBlock?.OnPowerStateChanged(m_point, isPowered);
-        }
-
-        public override void OnRemoved()
-        {
-            m_subsystemCommandBlock?.OnPowerStateChanged(m_point, false);
-        }
+        // NOTE: OnAdded/OnRemoved cố ý KHÔNG báo trạng thái điện. SubsystemElectricity xóa/tạo lại element mỗi khi chunk bị hủy/tải lại
+        // hoặc khi đổi data khối (ApplyBlockSettings). Nếu OnRemoved đặt IsPowered=false và OnAdded (lúc kết nối chưa đủ) tính lại,
+        // khối Impulse sẽ bị kích hoạt lại sau mỗi lần như vậy. Simulate() luôn được xếp lịch ngay sau khi element được thêm
+        // nên là nơi duy nhất cập nhật trạng thái; khi khối bị phá, OnBlockRemoved sẽ xóa CommandBlockData.
 
         public override bool Simulate()
         {

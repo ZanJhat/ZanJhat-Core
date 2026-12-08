@@ -14,6 +14,9 @@ namespace ZanJhat.Core
     // Trải phẳng chuỗi Redirect/Fork thành Modifiers + Executable cuối cùng (dùng bởi CommandDispatcher.Execute và /execute).
     public sealed class ContextChain<TSource>
     {
+        // Giới hạn số nguồn sinh ra bởi Fork (/execute as @e run execute as @e ...) để tránh bùng nổ tổ hợp làm treo game
+        public const int MaxForkCount = 65536;
+
         private ContextChain<TSource> m_nextStageCache;
 
         public IReadOnlyList<CommandContext<TSource>> Modifiers { get; }
@@ -117,6 +120,11 @@ namespace ZanJhat.Core
                 foreach (TSource sourceToRun in currentSources)
                 {
                     nextSources.AddRange(RunModifier(modifier, sourceToRun, resultConsumer, forkedMode));
+                    if (nextSources.Count >= MaxForkCount)
+                    {
+                        nextSources.RemoveRange(MaxForkCount, nextSources.Count - MaxForkCount);
+                        break;
+                    }
                 }
 
                 if (nextSources.Count == 0)

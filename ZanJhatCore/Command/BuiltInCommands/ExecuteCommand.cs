@@ -115,9 +115,9 @@ namespace ZanJhat.Core
             if (terrain == null) return false;
 
             Vector3 o = ctx.Source.Position;
-            int x = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "x").Resolve(o.X));
-            int y = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "y").Resolve(o.Y));
-            int z = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "z").Resolve(o.Z));
+            int x = RelativeCoordArgumentType.GetCoord(ctx, "x").ResolveCell(o.X);
+            int y = RelativeCoordArgumentType.GetCoord(ctx, "y").ResolveCell(o.Y);
+            int z = RelativeCoordArgumentType.GetCoord(ctx, "z").ResolveCell(o.Z);
             Block expected = BlockArgumentType.GetBlock(ctx, "block");
             return Terrain.ExtractContents(terrain.Terrain.GetCellValue(x, y, z)) == expected.BlockIndex;
         }

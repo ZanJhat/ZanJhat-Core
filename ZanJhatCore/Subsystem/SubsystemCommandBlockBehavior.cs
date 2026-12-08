@@ -427,20 +427,30 @@ namespace ZanJhat.Core
             Point3 currentPos = startPoint;
             int direction = startDirection;
             int remaining = Math.Max(0, MaxChainLength);
+            bool endedNaturally = false;
 
             while (remaining-- > 0)
             {
                 currentPos += CellFace.FaceToPoint3(direction);
                 if (currentPos.Y < 0 || currentPos.Y >= TerrainChunk.Height)
+                {
+                    endedNaturally = true;
                     break;
+                }
 
                 int cellValue = SubsystemTerrain.Terrain.GetCellValue(currentPos.X, currentPos.Y, currentPos.Z);
                 if (Terrain.ExtractContents(cellValue) != CommandBlock.Index)
+                {
+                    endedNaturally = true;
                     break;
+                }
 
                 int blockData = Terrain.ExtractData(cellValue);
                 if (CommandBlock.GetBlockType(blockData) != CommandBlock.Type.Chain)
+                {
+                    endedNaturally = true;
                     break;
+                }
 
                 CommandBlockData chainData = GetOrCreateCommandBlockData(currentPos);
                 int chainDir = CommandBlock.GetDirection(blockData);
@@ -456,6 +466,7 @@ namespace ZanJhat.Core
                             chainData.PendingChainExecution = true;
                             chainData.DelayCounter = chainData.TickDelay;
                         }
+                        endedNaturally = true;
                         break;
                     }
 
@@ -463,6 +474,7 @@ namespace ZanJhat.Core
                     {
                         if (!PerformCommand(currentPos, CommandBlock.Type.Chain, chainDir, chainData))
                         {
+                            endedNaturally = true; // khối đã chạy trong cùng tick (vòng lặp Chain) -> dừng, không phải vượt giới hạn
                             break;
                         }
                     }
@@ -475,7 +487,7 @@ namespace ZanJhat.Core
                 direction = chainDir;
             }
 
-            if (remaining <= 0)
+            if (!endedNaturally && remaining < 0)
             {
                 Log.Warning($"[CommandBlock] Chuỗi Chain Command Block vượt quá giới hạn {MaxChainLength} bước.");
             }

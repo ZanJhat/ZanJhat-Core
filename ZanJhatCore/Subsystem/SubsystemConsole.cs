@@ -53,7 +53,14 @@ namespace ZanJhat.Core
 
         public Game.Random m_random = new Game.Random();
 
-        public void ClearLogs() => m_logs.Clear();
+        // Báo cho ConsoleDialog đang mở xóa widget log (nếu không, UI vẫn hiện log cũ sau /clearlog)
+        public event Action LogsCleared;
+
+        public void ClearLogs()
+        {
+            m_logs.Clear();
+            LogsCleared?.Invoke();
+        }
 
         internal void AddSystemLine(MessageType type, string content)
         {

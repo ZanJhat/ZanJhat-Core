@@ -11,6 +11,7 @@ namespace ZanJhat.Core
         {
             dispatcher.Register(
                 Commands.Literal("export", "Xuất dữ liệu block hoặc đồ nội thất chưa phân loại ra tệp ngoài.")
+                    .Requires(s => s.HasPermission(2))
                     .Then(Commands.Literal("blocks")
                         .Executes(ctx => DoExportBlocks(ctx.Source, true, true, "BlocksList.txt"))
                         .Then(Commands.Argument("skipInvalid", BoolArgumentType.Bool())
@@ -54,6 +55,12 @@ namespace ZanJhat.Core
                 source.Console?.WriteWarning("No uncategorized furniture designs found.");
                 return 0;
             }
+
+            // Tên pack trở thành tên tệp: loại bỏ ký tự đường dẫn/không hợp lệ để chặn path traversal ("../")
+            foreach (char invalid in Path.GetInvalidFileNameChars())
+                prefix = prefix?.Replace(invalid, '_');
+            if (string.IsNullOrWhiteSpace(prefix) || prefix.Trim('.', '_').Length == 0)
+                prefix = "Uncategorized_Export";
 
             string packName = $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss}";
             string importedName = FurniturePacksManager.CreateFurniturePack(packName, designs);

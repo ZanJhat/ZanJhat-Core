@@ -72,6 +72,7 @@ namespace ZanJhat.Core
             if (m_componentConsole?.m_subsystemConsole != null)
             {
                 m_componentConsole.m_subsystemConsole.MessageAdded += OnMessageAdded;
+                m_componentConsole.m_subsystemConsole.LogsCleared += OnLogsCleared;
             }
 
             UpdateLogUI();
@@ -80,8 +81,36 @@ namespace ZanJhat.Core
 
         private void OnMessageAdded(MessageLogEntry entry)
         {
+            // Dialog có thể bị đóng mà không qua Dismiss() (HideAllDialogs, đổi gamemode...) -> tự gỡ đăng ký để không rò rỉ
+            if (ParentWidget == null)
+            {
+                Unsubscribe();
+                return;
+            }
+
             AppendLogEntryWidget(entry);
             m_scrollPending = true;
+        }
+
+        private void OnLogsCleared()
+        {
+            if (ParentWidget == null)
+            {
+                Unsubscribe();
+                return;
+            }
+
+            m_logStackPanel?.Children.Clear();
+        }
+
+        private void Unsubscribe()
+        {
+            SubsystemConsole subsystem = m_componentConsole?.m_subsystemConsole;
+            if (subsystem != null)
+            {
+                subsystem.MessageAdded -= OnMessageAdded;
+                subsystem.LogsCleared -= OnLogsCleared;
+            }
         }
 
         public override void Update()
@@ -196,7 +225,7 @@ namespace ZanJhat.Core
                 m_draftInput = string.Empty;
 
                 m_componentConsole.AddMessage(MessageType.Chat, senderName, rawText);
-                UpdateLogUI();
+                m_scrollPending = true;
                 RefreshAutocompleteSuggestions();
             }
         }
@@ -429,6 +458,10 @@ namespace ZanJhat.Core
                 };
                 m_logStackPanel.Children.Add(label);
             }
+
+            // SubsystemConsole chỉ giữ MaxLogs dòng; UI cũng phải cắt bớt để không phình vô hạn khi log bị spam (vd Repeating Command Block)
+            while (m_logStackPanel.Children.Count > SubsystemConsole.MaxLogs)
+                m_logStackPanel.Children.RemoveAt(0);
         }
 
         public void ScrollToBottom()
@@ -443,10 +476,7 @@ namespace ZanJhat.Core
 
         public void Dismiss()
         {
-            if (m_componentConsole?.m_subsystemConsole != null)
-            {
-                m_componentConsole.m_subsystemConsole.MessageAdded -= OnMessageAdded;
-            }
+            Unsubscribe();
             DialogsManager.HideDialog(this);
         }
     }

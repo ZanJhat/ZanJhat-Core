@@ -166,14 +166,14 @@ namespace ZanJhat.Core
             {
                 if (potentials.Count > 1)
                 {
-                    potentials.Sort((a, b) =>
-                    {
-                        if (!a.Reader.CanRead() && b.Reader.CanRead()) return -1;
-                        if (a.Reader.CanRead() && !b.Reader.CanRead()) return 1;
-                        if (a.Exceptions.Count == 0 && b.Exceptions.Count > 0) return -1;
-                        if (a.Exceptions.Count > 0 && b.Exceptions.Count == 0) return 1;
-                        return 0;
-                    });
+                    // List.Sort không ổn định; Brigadier dựa vào thứ tự ổn định (literal/argument đăng ký trước thắng khi hòa),
+                    // ví dụ /tp 100 64 100 phải chọn nhánh <x> thay vì <targets>.
+                    return potentials
+                        .Select((p, index) => (Result: p, Index: index))
+                        .OrderBy(t => t.Result.Reader.CanRead() ? 1 : 0)
+                        .ThenBy(t => t.Result.Exceptions.Count > 0 ? 1 : 0)
+                        .ThenBy(t => t.Index)
+                        .First().Result;
                 }
                 return potentials[0];
             }
@@ -304,8 +304,9 @@ namespace ZanJhat.Core
                     if (s != null && !s.IsEmpty)
                         list.Add(s);
                 }
-                catch (CommandSyntaxException)
+                catch (Exception)
                 {
+                    // Một SuggestionProvider lỗi (kể cả NRE trong mod) không được làm mất toàn bộ gợi ý của các nút còn lại
                 }
             }
 

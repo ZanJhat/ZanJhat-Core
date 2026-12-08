@@ -347,29 +347,43 @@ namespace ZanJhat.Core
             StringBuilder current = new StringBuilder();
             bool inSingle = false, inDouble = false, escaped = false;
             bool nextRequiresSuccess = false;
+            int selectorDepth = 0; // độ sâu ngoặc vuông của bộ chọn @e[...]
 
             for (int i = 0; i < rawInput.Length; i++)
             {
                 char c = rawInput[i];
                 if (escaped) { current.Append(c); escaped = false; continue; }
-                if (c == '\\' && inDouble) { current.Append(c); escaped = true; continue; }
-                if (c == '"' && !inSingle) { inDouble = !inDouble; current.Append(c); continue; }
-                if (c == '\'' && !inDouble) { inSingle = !inSingle; current.Append(c); continue; }
+                // BrigadierStringReader hỗ trợ escape trong cả hai loại ngoặc kép
+                if (c == '\\' && (inDouble || inSingle)) { current.Append(c); escaped = true; continue; }
+
+                // Chỉ mở chuỗi ngoặc kép ở đầu token (giống BrigadierStringReader) để dấu nháy đơn trong văn bản
+                // (vd: say don't stop; say hi) không nuốt dấu ';' phía sau.
+                if (c == '"' && !inSingle && (inDouble || CanOpenQuote(rawInput, i))) { inDouble = !inDouble; current.Append(c); continue; }
+                if (c == '\'' && !inDouble && (inSingle || CanOpenQuote(rawInput, i))) { inSingle = !inSingle; current.Append(c); continue; }
 
                 if (!inSingle && !inDouble)
                 {
-                    if (c == ';')
+                    // Theo dõi [...] của bộ chọn (@x[...]) để ';' hoặc '&&' bên trong không cắt lệnh
+                    if (c == '[' && i >= 2 && rawInput[i - 2] == '@' && char.IsLetter(rawInput[i - 1]))
+                        selectorDepth++;
+                    else if (c == ']' && selectorDepth > 0)
+                        selectorDepth--;
+
+                    if (selectorDepth == 0)
                     {
-                        AddSegment(segments, current, nextRequiresSuccess);
-                        nextRequiresSuccess = false;
-                        continue;
-                    }
-                    if (c == '&' && i + 1 < rawInput.Length && rawInput[i + 1] == '&')
-                    {
-                        AddSegment(segments, current, nextRequiresSuccess);
-                        nextRequiresSuccess = true;
-                        i++;
-                        continue;
+                        if (c == ';')
+                        {
+                            AddSegment(segments, current, nextRequiresSuccess);
+                            nextRequiresSuccess = false;
+                            continue;
+                        }
+                        if (c == '&' && i + 1 < rawInput.Length && rawInput[i + 1] == '&')
+                        {
+                            AddSegment(segments, current, nextRequiresSuccess);
+                            nextRequiresSuccess = true;
+                            i++;
+                            continue;
+                        }
                     }
                 }
                 current.Append(c);
@@ -377,6 +391,13 @@ namespace ZanJhat.Core
 
             AddSegment(segments, current, nextRequiresSuccess);
             return segments;
+        }
+
+        private static bool CanOpenQuote(string input, int index)
+        {
+            if (index == 0) return true;
+            char prev = input[index - 1];
+            return char.IsWhiteSpace(prev) || prev == '[' || prev == ',' || prev == '=' || prev == ';' || prev == '&';
         }
 
         private static void AddSegment(List<ChainedCommandSegment> segments, StringBuilder current, bool requirePreviousSuccess)

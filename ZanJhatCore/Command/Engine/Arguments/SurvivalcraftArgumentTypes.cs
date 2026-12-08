@@ -22,6 +22,14 @@ namespace ZanJhat.Core
 
         public float Resolve(float origin) => IsRelative ? origin + Value : Value;
 
+        // Giới hạn tọa độ ô để (int)Math.Floor không tràn số / trả về giá trị không xác định với giá trị cực lớn
+        public const float MaxCellCoordinate = 1_000_000_000f;
+
+        public static int ToCell(float value) =>
+            (int)Math.Floor(Math.Clamp(value, -MaxCellCoordinate, MaxCellCoordinate));
+
+        public int ResolveCell(float origin) => ToCell(Resolve(origin));
+
         public static RelativeCoord Parse(string input)
         {
             if (string.IsNullOrWhiteSpace(input))
@@ -37,13 +45,13 @@ namespace ZanJhat.Core
                 if (string.IsNullOrEmpty(offsetPart))
                     return new RelativeCoord(0f, true);
 
-                if (float.TryParse(offsetPart, NumberStyles.Float, CultureInfo.InvariantCulture, out float offset))
+                if (float.TryParse(offsetPart, NumberStyles.Float, CultureInfo.InvariantCulture, out float offset) && float.IsFinite(offset))
                     return new RelativeCoord(offset, true);
 
                 throw new FormatException($"Invalid relative coordinate '{input}'. Expected '~' or '~<number>'.");
             }
 
-            if (float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out float absolute))
+            if (float.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out float absolute) && float.IsFinite(absolute))
                 return new RelativeCoord(absolute, false);
 
             throw new FormatException($"Invalid coordinate '{input}'. Expected a number or '~<offset>'.");
@@ -316,7 +324,7 @@ namespace ZanJhat.Core
 
         private static float ParseFloatValue(BrigadierStringReader reader, string value, string name)
         {
-            if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float v))
+            if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) && float.IsFinite(v))
                 return v;
             throw CommandSyntaxException.Create(reader, $"Invalid number '{value}' for selector argument '{name}'.");
         }
@@ -653,8 +661,12 @@ namespace ZanJhat.Core
                     byte.TryParse(token.Substring(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte b))
                 {
                     byte a = 255;
-                    if (token.Length == 9)
-                        byte.TryParse(token.Substring(7, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out a);
+                    if (token.Length == 9 &&
+                        !byte.TryParse(token.Substring(7, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out a))
+                    {
+                        reader.Cursor = start;
+                        throw CommandSyntaxException.Create(reader, $"Invalid color '{token}'.");
+                    }
                     return new Color(r, g, b, a);
                 }
             }

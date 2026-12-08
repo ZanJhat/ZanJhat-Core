@@ -13,6 +13,9 @@ namespace ZanJhat.Core
     {
         public const int MaxFillVolume = 32768;
 
+        // Chặn hai lệnh /gamemode liên tiếp cùng frame (vd nhiều Command Block) cùng xếp lịch dispose project
+        private static bool s_worldReloadPending;
+
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
             RegisterSetBlock(dispatcher);
@@ -49,11 +52,11 @@ namespace ZanJhat.Core
 
             Block block = BlockArgumentType.GetBlock(ctx, "block");
             Vector3 o = ctx.Source.Position;
-            int x = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "x").Resolve(o.X));
-            int y = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "y").Resolve(o.Y));
-            int z = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "z").Resolve(o.Z));
+            int x = RelativeCoordArgumentType.GetCoord(ctx, "x").ResolveCell(o.X);
+            int y = RelativeCoordArgumentType.GetCoord(ctx, "y").ResolveCell(o.Y);
+            int z = RelativeCoordArgumentType.GetCoord(ctx, "z").ResolveCell(o.Z);
 
-            if (!terrain.Terrain.IsCellValid(x, y, z))
+            if (!terrain.Terrain.IsCellValid(x, y, z) || terrain.Terrain.GetChunkAtCell(x, z) == null)
                 throw new CommandException($"Coordinates ({x}, {y}, {z}) are out of bounds or chunk is not loaded.");
 
             int curContents = Terrain.ExtractContents(terrain.Terrain.GetCellValue(x, y, z));
@@ -105,12 +108,12 @@ namespace ZanJhat.Core
 
             Block block = BlockArgumentType.GetBlock(ctx, "block");
             Vector3 o = ctx.Source.Position;
-            int ax = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "x1").Resolve(o.X));
-            int ay = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "y1").Resolve(o.Y));
-            int az = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "z1").Resolve(o.Z));
-            int bx = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "x2").Resolve(o.X));
-            int by = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "y2").Resolve(o.Y));
-            int bz = (int)Math.Floor(RelativeCoordArgumentType.GetCoord(ctx, "z2").Resolve(o.Z));
+            int ax = RelativeCoordArgumentType.GetCoord(ctx, "x1").ResolveCell(o.X);
+            int ay = RelativeCoordArgumentType.GetCoord(ctx, "y1").ResolveCell(o.Y);
+            int az = RelativeCoordArgumentType.GetCoord(ctx, "z1").ResolveCell(o.Z);
+            int bx = RelativeCoordArgumentType.GetCoord(ctx, "x2").ResolveCell(o.X);
+            int by = RelativeCoordArgumentType.GetCoord(ctx, "y2").ResolveCell(o.Y);
+            int bz = RelativeCoordArgumentType.GetCoord(ctx, "z2").ResolveCell(o.Z);
 
             int minX = Math.Min(ax, bx), maxX = Math.Max(ax, bx);
             int minY = Math.Min(ay, by), maxY = Math.Max(ay, by);
@@ -122,11 +125,14 @@ namespace ZanJhat.Core
 
             int newValue = Terrain.MakeBlockValue(block.BlockIndex, 0, data);
             int changed = 0;
+            int skippedUnloaded = 0;
             for (int x = minX; x <= maxX; x++)
             for (int y = minY; y <= maxY; y++)
             for (int z = minZ; z <= maxZ; z++)
             {
+                // IsCellValid chỉ kiểm tra trục Y; chunk chưa tải sẽ khiến ChangeCell âm thầm bỏ qua nên không được tính là đã đổi
                 if (!terrain.Terrain.IsCellValid(x, y, z)) continue;
+                if (terrain.Terrain.GetChunkAtCell(x, z) == null) { skippedUnloaded++; continue; }
                 bool shell = x == minX || x == maxX || y == minY || y == maxY || z == minZ || z == maxZ;
                 if (mode == FillMode.Outline && !shell) continue;
                 if (mode == FillMode.Hollow && !shell) { terrain.ChangeCell(x, y, z, 0); changed++; continue; }
@@ -135,6 +141,8 @@ namespace ZanJhat.Core
                 changed++;
             }
 
+            if (skippedUnloaded > 0)
+                ctx.Source.Console?.WriteWarning($"Skipped {skippedUnloaded} cell(s) in chunks that are not loaded.");
             ctx.Source.Console?.WriteSuccess($"Filled {changed} block(s) with {block.GetType().Name}.");
             return changed;
         }
@@ -306,6 +314,9 @@ namespace ZanJhat.Core
             if (info?.WorldSettings == null)
                 throw new CommandException("WorldSettings is unavailable.");
 
+            if (reload && s_worldReloadPending)
+                throw new CommandException("A world reload is already in progress.");
+
             GameMode oldMode = info.WorldSettings.GameMode;
             if (oldMode == mode)
             {
@@ -328,8 +339,10 @@ namespace ZanJhat.Core
             }
 
             source.Console?.WriteSuccess($"GameMode changed from {oldMode} to {mode}. Saving and reloading world...");
+            s_worldReloadPending = true;
             Time.QueueTimeDelayedExecution(Time.FrameStartTime + 0.1, () =>
             {
+                s_worldReloadPending = false;
                 DialogsManager.HideAllDialogs();
                 GameManager.SaveProject(true, false);
                 GameManager.DisposeProject();

@@ -210,6 +210,7 @@ namespace ZanJhat.Core
         {
             return dispatcher.Register(
                 Literal(aliasName, $"Alias của /{target.Name}")
+                    .Requires(target.Requirement) // Redirect bỏ qua Requirement của nút đích, nên alias phải tự mang theo quyền
                     .Redirect(target));
         }
     }
