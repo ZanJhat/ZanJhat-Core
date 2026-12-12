@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Input;
 using GameEntitySystem;
 using TemplatesDatabase;
@@ -30,15 +30,26 @@ namespace ZanJhat.Core
         public const float DashFovMultiplier = 1.25f;
         public const float FovChangeSpeed = 0.5f;
 
+        private readonly ComponentLevel.Factor m_dashSpeedFactor = new ComponentLevel.Factor
+        {
+            Name = "ZanJhat.Dash",
+            Value = DashSpeedMultiplier,
+            Description = "Dashing",
+            FactorAdditionType = FactorAdditionType.Multiply
+        };
+
         private bool m_isDashing;
         private bool m_lastIsDashing;
         private bool m_pressed;
         private bool m_released;
         private double m_lastForwardTime;
         private float m_dashFov = 1f;
+        private float m_currentDashSpeed = 1f;
+        private float m_pendingHeat;
 
         public bool IsDashing => m_isDashing;
         public float DashFov => m_dashFov;
+        public float CurrentDashSpeed => m_currentDashSpeed;
 
         public event Func<ComponentDash, DashCheckResult> CanDashCheck;
         public event Func<ComponentDash, float, float> ModifyDashSpeed;
@@ -91,6 +102,7 @@ namespace ZanJhat.Core
                 {
                     m_componentPlayer.ComponentGui.DisplaySmallMessage(reason ?? "Cannot dash", Color.Yellow, false, true);
                     m_isDashing = false;
+                    m_currentDashSpeed = 1f;
                 }
                 else
                 {
@@ -107,28 +119,24 @@ namespace ZanJhat.Core
                             speed = handler(this, speed);
                     }
 
-                    m_componentLevel.m_speedFactors.Add(
-                        new ComponentLevel.Factor
-                        {
-                            Name = "ZanJhat.Dash",
-                            Value = speed,
-                            Description = "Dashing",
-                            FactorAdditionType = FactorAdditionType.Multiply
-                        });
+                    m_currentDashSpeed = speed;
 
                     if (gameMode != GameMode.Creative)
                     {
                         float lastWalkOrder = m_componentLocomotion.LastWalkOrder?.Length() ?? 0f;
 
-                        m_componentVitalStats.Stamina -= dt * BaseStaminaCost * lastWalkOrder;
+                        m_componentVitalStats.Stamina = MathUtils.Max(0f, m_componentVitalStats.Stamina - dt * BaseStaminaCost * lastWalkOrder);
 
                         float hungerFactor = m_componentLevel.HungerFactor;
-                        m_componentVitalStats.Food -= hungerFactor * dt * BaseFoodCost * lastWalkOrder;
+                        m_componentVitalStats.Food = MathUtils.Max(0f, m_componentVitalStats.Food - hungerFactor * dt * BaseFoodCost * lastWalkOrder);
 
-                        float dashHeat = dt * BaseHeat * lastWalkOrder;
-                        m_componentVitalStats.m_targetTemperature += dashHeat;
+                        m_pendingHeat += dt * BaseHeat * lastWalkOrder;
                     }
                 }
+            }
+            else
+            {
+                m_currentDashSpeed = 1f;
             }
 
             float target = m_isDashing ? DashFovMultiplier : 1f;
@@ -143,6 +151,34 @@ namespace ZanJhat.Core
             DashUpdated?.Invoke(this, dt);
 
             m_lastIsDashing = m_isDashing;
+        }
+
+        // Được gọi từ hook OnLevelUpdate của CoreModLoader sau khi ComponentLevel đã rebuild m_speedFactors.
+        public virtual void ApplySpeedFactor(ComponentLevel componentLevel)
+        {
+            if (!m_isDashing || componentLevel == null)
+                return;
+
+            m_dashSpeedFactor.Value = m_currentDashSpeed;
+
+            for (int i = 0; i < componentLevel.m_speedFactors.Count; i++)
+            {
+                if (componentLevel.m_speedFactors[i].Name == "ZanJhat.Dash")
+                {
+                    componentLevel.m_speedFactors[i] = m_dashSpeedFactor;
+                    return;
+                }
+            }
+
+            componentLevel.m_speedFactors.Add(m_dashSpeedFactor);
+        }
+
+        // Tiêu thụ lượng nhiệt tích lũy khi dash từ hook OnVitalStatsUpdateTemperature.
+        public float ConsumePendingHeat()
+        {
+            float heat = m_pendingHeat;
+            m_pendingHeat = 0f;
+            return heat;
         }
 
         public virtual bool CanDash(out string reason)
@@ -185,11 +221,19 @@ namespace ZanJhat.Core
 
         public virtual void StopDashing()
         {
+            bool wasDashing = m_lastIsDashing || m_isDashing;
+
             m_isDashing = false;
+            m_lastIsDashing = false;
             m_pressed = false;
             m_released = false;
             m_lastForwardTime = 0.0;
             m_dashFov = 1f;
+            m_currentDashSpeed = 1f;
+            m_pendingHeat = 0f;
+
+            if (wasDashing)
+                DashStopped?.Invoke(this);
         }
 
         public override void Load(ValuesDictionary valuesDictionary, IdToEntityMap idToEntityMap)

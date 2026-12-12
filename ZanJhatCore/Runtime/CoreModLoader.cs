@@ -35,6 +35,8 @@ namespace ZanJhat.Core
             ModsManager.RegisterHook("ManageCameras", this);
             ModsManager.RegisterHook("DamageItem", this);
             ModsManager.RegisterHook("RecalculateCameraProjection", this);
+            ModsManager.RegisterHook("OnLevelUpdate", this);
+            ModsManager.RegisterHook("OnVitalStatsUpdateTemperature", this);
             ModsManager.RegisterHook("AfterWidgetUpdate", this);
             ModsManager.RegisterHook("OnLoadingFinished", this);
         }
@@ -131,6 +133,34 @@ namespace ZanJhat.Core
 
                 projectionMatrix.M11 /= dashFov;
                 projectionMatrix.M22 /= dashFov;
+            }
+        }
+
+        // Áp dụng factor tốc độ ZanJhat.Dash đúng chu kỳ sau khi ComponentLevel đã rebuild m_speedFactors.
+#pragma warning disable CS0618
+        public override void OnLevelUpdate(ComponentLevel level)
+        {
+            ComponentDash componentDash = level?.Entity?.FindComponent<ComponentDash>();
+
+            if (componentDash != null && componentDash.IsDashing)
+            {
+                componentDash.ApplySpeedFactor(level);
+            }
+        }
+#pragma warning restore CS0618
+
+        // Cộng nhiệt sinh ra khi dash qua hook chính thức thay vì sửa trực tiếp field nội bộ m_targetTemperature.
+        public override void OnVitalStatsUpdateTemperature(ComponentVitalStats vitalStats, ref float temperature, ref float gameTimeDelta, ref bool skipVanilla)
+        {
+            ComponentDash componentDash = vitalStats?.Entity?.FindComponent<ComponentDash>();
+
+            if (componentDash != null)
+            {
+                float heat = componentDash.ConsumePendingHeat();
+                if (heat > 0f)
+                {
+                    temperature = MathUtils.Min(temperature + heat, 24f);
+                }
             }
         }
 

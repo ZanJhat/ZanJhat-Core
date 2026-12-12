@@ -18,11 +18,137 @@ namespace ZanJhat.Core
         public float MinDistance = 0.14f;
     }
 
+    // Bộ đệm vòng (Ring Buffer) tái sử dụng cho các điểm vệt đạn: thêm/xóa đầu đều O(1), không dịch mảng và không cấp phát GC mỗi frame.
+    public class TrailPointBuffer
+    {
+        private Vector3[] m_items;
+        private int m_head;
+        private int m_count;
+
+        public TrailPointBuffer(int initialCapacity = 32)
+        {
+            int capacity = initialCapacity < 2 ? 2 : initialCapacity;
+            m_items = new Vector3[capacity];
+        }
+
+        public int Count => m_count;
+
+        public int Capacity => m_items.Length;
+
+        public Vector3 this[int index]
+        {
+            get
+            {
+                int idx = m_head + index;
+                if (idx >= m_items.Length)
+                {
+                    idx -= m_items.Length;
+                }
+
+                return m_items[idx];
+            }
+        }
+
+        public void EnsureCapacity(int capacity)
+        {
+            if (capacity <= m_items.Length)
+            {
+                return;
+            }
+
+            Vector3[] newItems = new Vector3[capacity];
+
+            if (m_count > 0)
+            {
+                int firstPart = m_items.Length - m_head;
+                if (firstPart >= m_count)
+                {
+                    Array.Copy(m_items, m_head, newItems, 0, m_count);
+                }
+                else
+                {
+                    Array.Copy(m_items, m_head, newItems, 0, firstPart);
+                    Array.Copy(m_items, 0, newItems, firstPart, m_count - firstPart);
+                }
+            }
+
+            m_items = newItems;
+            m_head = 0;
+        }
+
+        public void Add(Vector3 point, int maxPoints)
+        {
+            int limit = maxPoints < 2 ? 2 : maxPoints;
+            EnsureCapacity(limit);
+
+            if (m_count > limit)
+            {
+                RemoveFirst(m_count - limit);
+            }
+
+            if (m_count == limit)
+            {
+                int tail = m_head + m_count;
+                if (tail >= m_items.Length)
+                {
+                    tail -= m_items.Length;
+                }
+
+                m_items[tail] = point;
+                m_head++;
+                if (m_head >= m_items.Length)
+                {
+                    m_head = 0;
+                }
+            }
+            else
+            {
+                int tail = m_head + m_count;
+                if (tail >= m_items.Length)
+                {
+                    tail -= m_items.Length;
+                }
+
+                m_items[tail] = point;
+                m_count++;
+            }
+        }
+
+        public void RemoveFirst(int removeCount = 1)
+        {
+            if (removeCount <= 0 || m_count <= 0)
+            {
+                return;
+            }
+
+            if (removeCount >= m_count)
+            {
+                m_head = 0;
+                m_count = 0;
+                return;
+            }
+
+            m_head += removeCount;
+            if (m_head >= m_items.Length)
+            {
+                m_head %= m_items.Length;
+            }
+
+            m_count -= removeCount;
+        }
+
+        public void Clear()
+        {
+            m_head = 0;
+            m_count = 0;
+        }
+    }
+
     public class TrailStyle
     {
         public Projectile Projectile;
         public TrailConfig TrailConfig;
-        public readonly List<Vector3> Points = new List<Vector3>();
+        public readonly TrailPointBuffer Points = new TrailPointBuffer();
         public Vector3? LastPoint;
         public bool IsFading;
         public double FadeAccumulator;
@@ -116,14 +242,8 @@ namespace ZanJhat.Core
 
                         if (!trail.LastPoint.HasValue || Vector3.DistanceSquared(trail.LastPoint.Value, projectile.Position) > minDistSqr)
                         {
-                            trail.Points.Add(projectile.Position);
+                            trail.Points.Add(projectile.Position, config.MaxPoints);
                             trail.LastPoint = projectile.Position;
-
-                            int maxPoints = MathUtils.Max(2, config.MaxPoints);
-                            while (trail.Points.Count > maxPoints)
-                            {
-                                trail.Points.RemoveAt(0);
-                            }
                         }
                     }
                 }
@@ -133,10 +253,11 @@ namespace ZanJhat.Core
                     trail.FadeAccumulator += dt;
                     double fadeStep = config.FadeDuration > 0.0 ? config.FadeDuration : 0.025;
 
-                    while (trail.Points.Count > 0 && trail.FadeAccumulator >= fadeStep)
+                    if (trail.FadeAccumulator >= fadeStep && trail.Points.Count > 0)
                     {
-                        trail.FadeAccumulator -= fadeStep;
-                        trail.Points.RemoveAt(0);
+                        int removeSteps = (int)(trail.FadeAccumulator / fadeStep);
+                        trail.FadeAccumulator -= removeSteps * fadeStep;
+                        trail.Points.RemoveFirst(removeSteps);
                     }
 
                     if (trail.Points.Count <= 1)
@@ -172,7 +293,7 @@ namespace ZanJhat.Core
             {
                 TrailStyle trail = m_activeTrails[tIndex];
                 TrailConfig config = trail.TrailConfig;
-                List<Vector3> pts = trail.Points;
+                TrailPointBuffer pts = trail.Points;
                 int count = pts.Count;
 
                 if (config == null || count < 2)
@@ -274,6 +395,7 @@ namespace ZanJhat.Core
             trail.Projectile = projectile;
             trail.TrailConfig = config;
             trail.Points.Clear();
+            trail.Points.EnsureCapacity(MathUtils.Max(2, config.MaxPoints));
             trail.LastPoint = null;
             trail.IsFading = false;
             trail.FadeAccumulator = 0.0;
