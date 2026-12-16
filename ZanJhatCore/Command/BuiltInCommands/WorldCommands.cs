@@ -119,7 +119,7 @@ namespace ZanJhat.Core
             int minY = Math.Min(ay, by), maxY = Math.Max(ay, by);
             int minZ = Math.Min(az, bz), maxZ = Math.Max(az, bz);
 
-            long volume = (long)(maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+            long volume = ((long)maxX - minX + 1) * ((long)maxY - minY + 1) * ((long)maxZ - minZ + 1);
             if (volume > MaxFillVolume)
                 throw new CommandException($"Region volume ({volume}) exceeds limit ({MaxFillVolume}).");
 

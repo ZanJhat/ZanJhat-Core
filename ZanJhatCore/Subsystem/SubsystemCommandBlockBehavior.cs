@@ -15,11 +15,11 @@ namespace ZanJhat.Core
     // EditCommandBlockDialog (UI cấu hình), SubsystemConsole (thực thi Brigadier qua CommandBlockConsole).
     public class SubsystemCommandBlockBehavior : SubsystemBlockBehavior, IUpdateable, IDrawable
     {
-        public static bool CommandBlocksEnabled { get; set; } = true;
+        public bool CommandBlocksEnabled { get; set; } = true;
 
-        public static bool SendCommandFeedback { get; set; } = true;
+        public bool SendCommandFeedback { get; set; } = true;
 
-        public static int MaxChainLength { get; set; } = 65536;
+        public int MaxChainLength { get; set; } = 65536;
 
         public const float TickDuration = 0.05f;
 
@@ -309,6 +309,12 @@ namespace ZanJhat.Core
 
                 if (SubsystemTerrain == null)
                     continue;
+
+                if (point.Y < 0 || point.Y >= TerrainChunk.Height)
+                {
+                    m_blocksByPoint.Remove(point);
+                    continue;
+                }
 
                 TerrainChunk chunk = SubsystemTerrain.Terrain.GetChunkAtCell(point.X, point.Z);
                 if (chunk == null || chunk.State < TerrainChunkState.Valid)
@@ -715,6 +721,10 @@ namespace ZanJhat.Core
             m_subsystemPlayers = Project.FindSubsystem<SubsystemPlayers>(true);
             m_subsystemElectricity = Project.FindSubsystem<SubsystemElectricity>(true);
 
+            CommandBlocksEnabled = valuesDictionary.GetValue("CommandBlocksEnabled", true);
+            SendCommandFeedback = valuesDictionary.GetValue("SendCommandFeedback", true);
+            MaxChainLength = Math.Max(0, valuesDictionary.GetValue("MaxChainLength", 65536));
+
             m_blocksByPoint.Clear();
             m_blocksByMovingBlock.Clear();
 
@@ -758,6 +768,10 @@ namespace ZanJhat.Core
 
         public override void Save(ValuesDictionary valuesDictionary)
         {
+            valuesDictionary.SetValue("CommandBlocksEnabled", CommandBlocksEnabled);
+            valuesDictionary.SetValue("SendCommandFeedback", SendCommandFeedback);
+            valuesDictionary.SetValue("MaxChainLength", MaxChainLength);
+
             int index = 0;
             ValuesDictionary blocksDict = new();
             valuesDictionary.SetValue("CommandBlocks", blocksDict);

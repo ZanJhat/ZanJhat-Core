@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using System;
 using Game;
@@ -37,6 +37,9 @@ namespace ZanJhat.Core
 
         public virtual void DrawCube(DrawContext dc)
         {
+            if (ActualSize.X <= 0f || ActualSize.Y <= 0f)
+                return;
+
             float aspect = ActualSize.X / ActualSize.Y;
             Matrix projection = Matrix.CreatePerspectiveFieldOfView(MathUtils.DegToRad(85f), aspect, 0.1f, 10f);
 

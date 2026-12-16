@@ -75,7 +75,10 @@ namespace ZanJhat.Core
                 }
                 int given = count - remaining;
                 totalGiven += given;
-                source.Console?.WriteSuccess($"Gave {given}x {block.GetType().Name} (ID {block.BlockIndex}, Data {data}) to {player.PlayerData?.Name ?? "Player"}.");
+                if (given == 0)
+                    source.Console?.WriteWarning($"Inventory full: could not give {block.GetType().Name} to {player.PlayerData?.Name ?? "Player"}.");
+                else
+                    source.Console?.WriteSuccess($"Gave {given}x {block.GetType().Name} (ID {block.BlockIndex}, Data {data}) to {player.PlayerData?.Name ?? "Player"}.");
             }
             return totalGiven;
         }

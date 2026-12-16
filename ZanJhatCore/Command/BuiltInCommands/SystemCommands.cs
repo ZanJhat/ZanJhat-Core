@@ -32,6 +32,9 @@ namespace ZanJhat.Core
                     .Executes(ctx => ShowHistory(ctx.Source, 15))
                     .Then(Commands.Literal("clear").Executes(ctx =>
                     {
+                        if (ctx.Source.SubsystemConsole == null)
+                            throw new CommandException("SubsystemConsole is unavailable.");
+
                         ctx.Source.SubsystemConsole.CommandHistory.Clear();
                         ctx.Source.Console?.WriteSuccess("Cleared command history.");
                         return 1;
@@ -42,6 +45,9 @@ namespace ZanJhat.Core
 
         private static int ShowHistory(CommandSource source, int limit)
         {
+            if (source.SubsystemConsole == null)
+                throw new CommandException("SubsystemConsole is unavailable.");
+
             List<string> hist = source.SubsystemConsole.CommandHistory;
             if (hist.Count == 0) { source.Console?.WriteInfo("Command history is empty."); return 0; }
             int start = Math.Max(0, hist.Count - limit);

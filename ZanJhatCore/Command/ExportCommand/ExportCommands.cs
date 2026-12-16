@@ -28,7 +28,7 @@ namespace ZanJhat.Core
 
         private static int DoExportBlocks(CommandSource source, bool skipInvalid, bool includeMods, string fileName)
         {
-            string safeName = string.IsNullOrWhiteSpace(fileName) ? "BlocksList.txt" : Path.GetFileName(fileName);
+            string safeName = SanitizeFileName(fileName, "BlocksList.txt", true);
             string filePath = Path.Combine(PathManager.ExportDirectory, safeName);
             Result<bool> result = GameDataExporter.ExportBlocks(filePath, skipInvalid, includeMods);
             if (!result.Success)
@@ -56,16 +56,36 @@ namespace ZanJhat.Core
                 return 0;
             }
 
-            // Tên pack trở thành tên tệp: loại bỏ ký tự đường dẫn/không hợp lệ để chặn path traversal ("../")
-            foreach (char invalid in Path.GetInvalidFileNameChars())
-                prefix = prefix?.Replace(invalid, '_');
-            if (string.IsNullOrWhiteSpace(prefix) || prefix.Trim('.', '_').Length == 0)
-                prefix = "Uncategorized_Export";
+            prefix = SanitizeFileName(prefix, "Uncategorized_Export", false);
 
             string packName = $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss}";
             string importedName = FurniturePacksManager.CreateFurniturePack(packName, designs);
             source.Console?.WriteSuccess($"Exported {designs.Count} furniture design(s) to '{importedName}.scfpack'.");
             return designs.Count;
+        }
+
+        // Lọc ký tự phân tách thư mục (\ và /) cùng ký tự không hợp lệ trên cả Windows lẫn Android/Linux, đồng thời chặn "." và "..".
+        private static string SanitizeFileName(string rawName, string fallback, bool extractFileNameOnly)
+        {
+            if (string.IsNullOrWhiteSpace(rawName))
+                return fallback;
+
+            string cleaned = rawName.Trim();
+            if (extractFileNameOnly)
+            {
+                cleaned = cleaned.Replace('\\', '/');
+                cleaned = Path.GetFileName(cleaned);
+            }
+
+            foreach (char invalid in Path.GetInvalidFileNameChars())
+                cleaned = cleaned.Replace(invalid, '_');
+
+            cleaned = cleaned.Replace('\\', '_').Replace('/', '_').Replace(':', '_');
+
+            if (string.IsNullOrWhiteSpace(cleaned) || cleaned == "." || cleaned == ".." || cleaned.Trim('.', '_', ' ').Length == 0)
+                return fallback;
+
+            return cleaned;
         }
     }
 }

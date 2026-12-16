@@ -20,8 +20,16 @@ namespace ZanJhat.Core
 
         public override void Activate(Camera previousCamera)
         {
-            m_position = previousCamera.ViewPosition;
-            SetupPerspectiveCamera(m_position, previousCamera.ViewDirection, previousCamera.ViewUp);
+            if (previousCamera != null)
+            {
+                m_position = previousCamera.ViewPosition;
+                SetupPerspectiveCamera(m_position, previousCamera.ViewDirection, previousCamera.ViewUp);
+            }
+            else if (GameWidget.Target != null)
+            {
+                m_position = GameWidget.Target.ComponentBody.Position;
+                SetupPerspectiveCamera(m_position, GameWidget.Target.ComponentBody.Matrix.Forward, Vector3.UnitY);
+            }
         }
 
         public override void Update(float dt)
@@ -60,59 +68,62 @@ namespace ZanJhat.Core
             }
 
             Vector3 vector2 = m_position - matrix.Translation;
+            float vector2LenSq = vector2.LengthSquared();
+            Vector3 cameraPos;
 
-            float? num = null;
-
-            Vector3 vector3 = Vector3.Normalize(Vector3.Cross(vector2, Vector3.UnitY));
-            Vector3 v3 = Vector3.Normalize(Vector3.Cross(vector2, vector3));
-
-            SubsystemTerrain subsystemTerrain = GameWidget.SubsystemGameWidgets.SubsystemTerrain;
-
-            for (int i = 0; i <= 0; i++)
+            if (vector2LenSq > 1e-6f)
             {
-                for (int j = 0; j <= 0; j++)
-                {
-                    Vector3 v4 = 0.5f * (vector3 * i + v3 * j);
+                Vector3 vector2Dir = vector2 / MathUtils.Sqrt(vector2LenSq);
+                SubsystemTerrain subsystemTerrain = GameWidget.SubsystemGameWidgets.SubsystemTerrain;
 
-                    Vector3 start = matrix.Translation + v4;
-                    Vector3 end = start + vector2 + Vector3.Normalize(vector2) * 0.5f;
+                Vector3 start = matrix.Translation;
+                Vector3 end = start + vector2 + vector2Dir * 0.5f;
 
-                    TerrainRaycastResult? result =
-                        subsystemTerrain.Raycast(
-                            start,
-                            end,
-                            false,
-                            true,
-                            (value, _) =>
+                TerrainRaycastResult? result =
+                    subsystemTerrain.Raycast(
+                        start,
+                        end,
+                        false,
+                        true,
+                        (value, _) =>
+                        {
+                            Block block = BlocksManager.Blocks[Terrain.ExtractContents(value)];
+
+                            for (int k = 0; k < 6; k++)
                             {
-                                Block block = BlocksManager.Blocks[Terrain.ExtractContents(value)];
+                                if (!block.IsFaceTransparent(subsystemTerrain, k, value))
+                                    return true;
+                            }
 
-                                for (int k = 0; k < 6; k++)
-                                {
-                                    if (!block.IsFaceTransparent(subsystemTerrain, k, value))
-                                        return true;
-                                }
+                            return false;
+                        });
 
-                                return false;
-                            });
-
-                    if (result.HasValue)
-                    {
-                        num = num.HasValue
-                            ? MathUtils.Min(num.Value, result.Value.Distance)
-                            : result.Value.Distance;
-                    }
-                }
+                cameraPos = !result.HasValue
+                    ? matrix.Translation + vector2
+                    : matrix.Translation + vector2Dir * MathUtils.Max(result.Value.Distance - 0.5f, 0.2f);
+            }
+            else
+            {
+                cameraPos = matrix.Translation;
             }
 
-            Vector3 cameraPos =
-                !num.HasValue
-                ? matrix.Translation + vector2
-                : matrix.Translation + Vector3.Normalize(vector2) * MathUtils.Max(num.Value - 0.5f, 0.2f);
-
             Vector3 aimTarget = matrix.Translation + AimOffset * matrix.Right;
+            Vector3 aimDirection = aimTarget - cameraPos;
+            float aimLenSq = aimDirection.LengthSquared();
+            if (aimLenSq < 1e-6f)
+            {
+                aimDirection = matrix.Forward;
+            }
+            else
+            {
+                aimDirection /= MathUtils.Sqrt(aimLenSq);
+            }
 
-            SetupPerspectiveCamera(cameraPos, aimTarget - cameraPos, Vector3.UnitY);
+            Vector3 viewUp = MathUtils.Abs(Vector3.Dot(aimDirection, Vector3.UnitY)) > 0.999f
+                ? matrix.Up
+                : Vector3.UnitY;
+
+            SetupPerspectiveCamera(cameraPos, aimDirection, viewUp);
         }
     }
 }
