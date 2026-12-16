@@ -1,4 +1,4 @@
-﻿using Engine;
+using Engine;
 using Engine.Graphics;
 using GameEntitySystem;
 using System;
@@ -18,6 +18,7 @@ namespace ZanJhat.Core
                 Position = position;
                 NextPosition = position;
                 SpawnTime = time;
+                LastVisibleTime = time;
                 Hue = hue;
                 Saturation = saturation;
                 Owner = owner;
@@ -43,6 +44,8 @@ namespace ZanJhat.Core
             public int MaxFireflies { get; set; } = 96;
         }
 
+        public static int[] m_drawOrders = [10];
+
         public SubsystemPlayers m_subsystemPlayers;
         public SubsystemTime m_subsystemTime;
         public SubsystemSky m_subsystemSky;
@@ -56,15 +59,18 @@ namespace ZanJhat.Core
         public PrimitivesRenderer3D m_primitivesRenderer;
 
         public Dictionary<ComponentPlayer, PlayerFireflyManager> m_playerFireflyManagers = new Dictionary<ComponentPlayer, PlayerFireflyManager>();
-
         public List<Firefly> m_allFireflies = new List<Firefly>();
+
+        private readonly HashSet<ComponentPlayer> m_activePlayersCache = new HashSet<ComponentPlayer>();
+        private readonly List<ComponentPlayer> m_managersToRemove = new List<ComponentPlayer>();
+        private readonly List<Firefly> m_firefliesToRemove = new List<Firefly>();
 
         public Func<ComponentPlayer, bool> AllowSpawnFirefly;
         public event Action<Firefly> FireflySpawned;
         public event Action<Firefly, float> FireflyUpdated;
         public event Action<Firefly> FireflyRemoved;
 
-        public int[] DrawOrders => new[] { 10 };
+        public int[] DrawOrders => m_drawOrders;
         public UpdateOrder UpdateOrder => UpdateOrder.Default;
 
         public override void Load(ValuesDictionary valuesDictionary)
@@ -84,32 +90,68 @@ namespace ZanJhat.Core
 
         public void Update(float dt)
         {
+            if (m_subsystemGameInfo.WorldSettings.EnvironmentBehaviorMode != EnvironmentBehaviorMode.Living || !CoreSettingsManager.GraphicsSettings.Firefly)
+            {
+                if (m_allFireflies.Count > 0 || m_playerFireflyManagers.Count > 0)
+                {
+                    ClearAllFireflies();
+                }
+
+                return;
+            }
+
+            double nowTime = m_subsystemTime.GameTime;
+
             UpdatePlayerManagers();
+
+            for (int i = 0; i < m_subsystemPlayers.ComponentPlayers.Count; i++)
+            {
+                ComponentPlayer componentPlayer = m_subsystemPlayers.ComponentPlayers[i];
+                if (componentPlayer == null)
+                    continue;
+
+                Vector3 playerPosition = componentPlayer.ComponentBody.Position;
+
+                if (m_playerFireflyManagers.TryGetValue(componentPlayer, out PlayerFireflyManager manager))
+                {
+                    manager.LastUpdatePosition = playerPosition;
+                    SpawnFirefliesForPlayer(manager, playerPosition, nowTime);
+                    LimitFirefliesForPlayer(manager, playerPosition);
+                }
+            }
 
             CleanupOldFireflies();
 
-            foreach (Firefly firefly in m_allFireflies)
+            for (int i = 0; i < m_allFireflies.Count; i++)
             {
-                ComponentPlayer owner = firefly.Owner;
-                if (owner == null)
-                    continue;
+                Firefly firefly = m_allFireflies[i];
+                bool nearAnyPlayer = IsNearAnyPlayer(firefly.Position, 32f);
 
-                float distanceSq = Vector3.DistanceSquared(firefly.Position, owner.ComponentBody.Position);
-
-                if (distanceSq < 32f * 32f)
+                firefly.IsVisible = nearAnyPlayer;
+                if (nearAnyPlayer)
                 {
-                    UpdateFireflyMovement(firefly, m_subsystemTime.GameTime, dt);
+                    firefly.LastVisibleTime = nowTime;
+                    UpdateFireflyMovement(firefly, nowTime, dt);
                     FireflyUpdated?.Invoke(firefly, dt);
                 }
             }
+
+            RemoveInvisibleFireflies();
         }
 
         public void UpdatePlayerManagers()
         {
             double nowTime = m_subsystemTime.GameTime;
 
-            foreach (ComponentPlayer componentPlayer in m_subsystemPlayers.ComponentPlayers)
+            m_activePlayersCache.Clear();
+            for (int i = 0; i < m_subsystemPlayers.ComponentPlayers.Count; i++)
             {
+                ComponentPlayer componentPlayer = m_subsystemPlayers.ComponentPlayers[i];
+                if (componentPlayer == null)
+                    continue;
+
+                m_activePlayersCache.Add(componentPlayer);
+
                 if (!m_playerFireflyManagers.ContainsKey(componentPlayer))
                 {
                     m_playerFireflyManagers[componentPlayer] = new PlayerFireflyManager
@@ -121,30 +163,33 @@ namespace ZanJhat.Core
                 }
             }
 
-            HashSet<ComponentPlayer> activePlayers = new HashSet<ComponentPlayer>(m_subsystemPlayers.ComponentPlayers);
-
-            List<ComponentPlayer> managersToRemove = new List<ComponentPlayer>();
-
+            m_managersToRemove.Clear();
             foreach (ComponentPlayer componentPlayer in m_playerFireflyManagers.Keys)
             {
-                if (!activePlayers.Contains(componentPlayer))
+                if (!m_activePlayersCache.Contains(componentPlayer))
                 {
-                    managersToRemove.Add(componentPlayer);
+                    m_managersToRemove.Add(componentPlayer);
                 }
             }
 
-            foreach (ComponentPlayer componentPlayer in managersToRemove)
+            for (int i = 0; i < m_managersToRemove.Count; i++)
             {
+                ComponentPlayer componentPlayer = m_managersToRemove[i];
                 PlayerFireflyManager manager = m_playerFireflyManagers[componentPlayer];
 
-                foreach (Firefly firefly in manager.Fireflies)
+                for (int j = 0; j < manager.Fireflies.Count; j++)
                 {
+                    Firefly firefly = manager.Fireflies[j];
                     m_allFireflies.Remove(firefly);
                     FireflyRemoved?.Invoke(firefly);
                 }
 
+                manager.Fireflies.Clear();
                 m_playerFireflyManagers.Remove(componentPlayer);
             }
+
+            m_managersToRemove.Clear();
+            m_activePlayersCache.Clear();
         }
 
         public void CleanupOldFireflies()
@@ -153,19 +198,32 @@ namespace ZanJhat.Core
 
             foreach (PlayerFireflyManager manager in m_playerFireflyManagers.Values)
             {
-                manager.Fireflies.RemoveAll(firefly =>
+                Vector3 ownerPosition = manager.Owner.ComponentBody.Position;
+
+                for (int i = manager.Fireflies.Count - 1; i >= 0; i--)
                 {
-                    float distanceSq = Vector3.DistanceSquared(firefly.Position, manager.Owner.ComponentBody.Position);
+                    Firefly firefly = manager.Fireflies[i];
+                    float distanceSq = Vector3.DistanceSquared(firefly.Position, ownerPosition);
                     bool remove = firefly.Owner == null || distanceSq > 32f * 32f || nowTime - firefly.SpawnTime > 60.0;
 
                     if (remove)
                     {
+                        manager.Fireflies.RemoveAt(i);
                         m_allFireflies.Remove(firefly);
                         FireflyRemoved?.Invoke(firefly);
                     }
+                }
+            }
 
-                    return remove;
-                });
+            // Dọn các đom đóm không có Owner (tạo qua API public SpawnFirefly(pos, null)) khi quá thời gian tồn tại.
+            for (int i = m_allFireflies.Count - 1; i >= 0; i--)
+            {
+                Firefly firefly = m_allFireflies[i];
+                if (firefly.Owner == null && nowTime - firefly.SpawnTime > 60.0)
+                {
+                    m_allFireflies.RemoveAt(i);
+                    FireflyRemoved?.Invoke(firefly);
+                }
             }
         }
 
@@ -179,7 +237,7 @@ namespace ZanJhat.Core
             else
             {
                 float timeLeft = (float)(firefly.TimeToStopMoving - nowTime);
-                if (timeLeft > 0)
+                if (timeLeft > 0f)
                 {
                     Vector3 speed = (firefly.NextPosition - firefly.Position) / timeLeft * dt;
 
@@ -193,57 +251,37 @@ namespace ZanJhat.Core
             }
         }
 
+        // Chỉ đảm nhiệm render đom đóm quanh camera hiện tại (không sửa trạng thái dùng chung khi Split-Screen).
         public void Draw(Camera camera, int drawOrder)
         {
             if (m_subsystemGameInfo.WorldSettings.EnvironmentBehaviorMode != EnvironmentBehaviorMode.Living || !CoreSettingsManager.GraphicsSettings.Firefly)
                 return;
 
-            foreach (Firefly firefly in m_allFireflies)
-            {
-                firefly.IsVisible = false;
-            }
-
-            double nowTime = m_subsystemTime.GameTime;
-
-            ComponentPlayer currentPlayer = camera.GameWidget?.PlayerData?.ComponentPlayer;
-
-            if (currentPlayer == null)
+            if (m_allFireflies.Count == 0 || camera?.GameWidget?.PlayerData?.ComponentPlayer == null)
                 return;
 
-            Vector3 playerPosition = currentPlayer.ComponentBody.Position;
-
-            if (currentPlayer != null && m_playerFireflyManagers.TryGetValue(currentPlayer, out PlayerFireflyManager currentManager))
-            {
-                currentManager.LastUpdatePosition = playerPosition;
-
-                SpawnFirefliesForPlayer(currentManager, playerPosition, nowTime);
-
-                LimitFirefliesForPlayer(currentManager, playerPosition);
-            }
-
+            double nowTime = m_subsystemTime.GameTime;
             TexturedBatch3D batch = m_primitivesRenderer.TexturedBatch(m_texture, true, 0, null, RasterizerState.CullCounterClockwiseScissor, null, SamplerState.AnisotropicWrap);
 
-            foreach (Firefly firefly in m_allFireflies)
+            for (int i = 0; i < m_allFireflies.Count; i++)
             {
+                Firefly firefly = m_allFireflies[i];
                 float distance = Vector3.Distance(firefly.Position, camera.ViewPosition);
 
                 if (distance < 32f)
                 {
-                    firefly.IsVisible = true;
-                    firefly.LastVisibleTime = nowTime;
                     DrawFirefly(camera, firefly, distance, nowTime, batch);
                 }
             }
-
-            RemoveInvisibleFireflies();
         }
 
         public void SpawnFirefliesForPlayer(PlayerFireflyManager manager, Vector3 playerPosition, double nowTime)
         {
             int x = Terrain.ToCell(playerPosition.X);
+            int y = MathUtils.Clamp((int)playerPosition.Y, 0, TerrainChunk.Height - 1);
             int z = Terrain.ToCell(playerPosition.Z);
 
-            if (m_subsystemSky.SkyLightIntensity < 0.4f && m_subsystemWeather.PrecipitationIntensity == 0f && !SubsystemWeather.IsPlaceFrozen(m_subsystemTerrain.Terrain.GetTemperature(x, z), (int)playerPosition.Y))
+            if (m_subsystemSky.SkyLightIntensity < 0.4f && m_subsystemWeather.PrecipitationIntensity == 0f && !SubsystemWeather.IsPlaceFrozen(m_subsystemTerrain.Terrain.GetTemperature(x, z), y))
             {
                 if (AllowSpawnFirefly != null && !AllowSpawnFirefly(manager.Owner))
                     return;
@@ -309,9 +347,10 @@ namespace ZanJhat.Core
                 int rz = Terrain.ToCell(randomPosition.Z);
 
                 int topHeight = m_subsystemTerrain.Terrain.GetTopHeight(rx, rz);
-                randomPosition.Y = topHeight + m_random.Float(0.4f, 6f);
+                randomPosition.Y = MathUtils.Clamp(topHeight + m_random.Float(0.4f, 6f), 0f, TerrainChunk.Height - 1);
 
-                int lightAtPosition = m_subsystemTerrain.Terrain.GetCellLight(rx, (int)randomPosition.Y, rz);
+                int ry = MathUtils.Clamp((int)randomPosition.Y, 0, TerrainChunk.Height - 1);
+                int lightAtPosition = m_subsystemTerrain.Terrain.GetCellLight(rx, ry, rz);
 
                 if (lightAtPosition < 9)
                 {
@@ -341,9 +380,10 @@ namespace ZanJhat.Core
         public int CountNearbyFireflies(Vector3 position, float radius)
         {
             int count = 0;
-            foreach (Firefly firefly in m_allFireflies)
+            float radiusSq = radius * radius;
+            for (int i = 0; i < m_allFireflies.Count; i++)
             {
-                if (Vector3.DistanceSquared(firefly.Position, position) < radius * radius)
+                if (Vector3.DistanceSquared(m_allFireflies[i].Position, position) < radiusSq)
                 {
                     count++;
                 }
@@ -354,9 +394,11 @@ namespace ZanJhat.Core
         public int CountNearbyPlayers(Vector3 position, float radius)
         {
             int count = 0;
-            foreach (ComponentPlayer componentPlayer in m_subsystemPlayers.ComponentPlayers)
+            float radiusSq = radius * radius;
+            for (int i = 0; i < m_subsystemPlayers.ComponentPlayers.Count; i++)
             {
-                if (Vector3.DistanceSquared(componentPlayer.ComponentBody.Position, position) < radius * radius)
+                ComponentPlayer componentPlayer = m_subsystemPlayers.ComponentPlayers[i];
+                if (componentPlayer != null && Vector3.DistanceSquared(componentPlayer.ComponentBody.Position, position) < radiusSq)
                 {
                     count++;
                 }
@@ -412,33 +454,34 @@ namespace ZanJhat.Core
         public void RemoveInvisibleFireflies()
         {
             double nowTime = m_subsystemTime.GameTime;
-            List<Firefly> firefliesToRemove = new List<Firefly>();
+            m_firefliesToRemove.Clear();
 
-            foreach (Firefly firefly in m_allFireflies)
+            for (int i = 0; i < m_allFireflies.Count; i++)
             {
-                // Thu hồi đom đóm nằm ngoài vùng nhìn của mọi camera quá 2 giây
+                Firefly firefly = m_allFireflies[i];
+                // Thu hồi đom đóm nằm ngoài vùng hoạt động của mọi người chơi quá 2 giây
                 if (!firefly.IsVisible && nowTime - firefly.LastVisibleTime > 2.0)
                 {
-                    firefliesToRemove.Add(firefly);
+                    m_firefliesToRemove.Add(firefly);
                 }
             }
 
-            foreach (Firefly firefly in firefliesToRemove)
+            for (int i = 0; i < m_firefliesToRemove.Count; i++)
             {
-                if (m_playerFireflyManagers.TryGetValue(firefly.Owner, out PlayerFireflyManager manager))
+                Firefly firefly = m_firefliesToRemove[i];
+                if (firefly.Owner != null && m_playerFireflyManagers.TryGetValue(firefly.Owner, out PlayerFireflyManager manager))
                 {
                     manager.Fireflies.Remove(firefly);
                 }
                 m_allFireflies.Remove(firefly);
                 FireflyRemoved?.Invoke(firefly);
             }
+
+            m_firefliesToRemove.Clear();
         }
 
         public void DrawFirefly(Camera camera, Firefly firefly, float distance, double nowTime, TexturedBatch3D batch)
         {
-            if (!firefly.IsVisible)
-                return;
-
             double timePassed = (nowTime - firefly.SpawnTime) * 0.5;
 
             float pulse = 0.5f + 0.5f * MathUtils.Sin((float)(timePassed * 3f + firefly.SpawnTime));
@@ -484,7 +527,7 @@ namespace ZanJhat.Core
             m_allFireflies.Add(firefly);
             FireflySpawned?.Invoke(firefly);
 
-            if (m_playerFireflyManagers.TryGetValue(owner, out PlayerFireflyManager manager))
+            if (owner != null && m_playerFireflyManagers.TryGetValue(owner, out PlayerFireflyManager manager))
                 manager.Fireflies.Add(firefly);
 
             return firefly;
@@ -495,12 +538,40 @@ namespace ZanJhat.Core
             if (firefly == null)
                 return;
 
-            if (m_playerFireflyManagers.TryGetValue(firefly.Owner, out PlayerFireflyManager manager))
+            if (firefly.Owner != null && m_playerFireflyManagers.TryGetValue(firefly.Owner, out PlayerFireflyManager manager))
                 manager.Fireflies.Remove(firefly);
 
             m_allFireflies.Remove(firefly);
 
             FireflyRemoved?.Invoke(firefly);
+        }
+
+        private bool IsNearAnyPlayer(Vector3 position, float radius)
+        {
+            float radiusSq = radius * radius;
+            for (int i = 0; i < m_subsystemPlayers.ComponentPlayers.Count; i++)
+            {
+                ComponentPlayer componentPlayer = m_subsystemPlayers.ComponentPlayers[i];
+                if (componentPlayer != null && Vector3.DistanceSquared(position, componentPlayer.ComponentBody.Position) < radiusSq)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void ClearAllFireflies()
+        {
+            for (int i = m_allFireflies.Count - 1; i >= 0; i--)
+            {
+                FireflyRemoved?.Invoke(m_allFireflies[i]);
+            }
+
+            m_allFireflies.Clear();
+            m_playerFireflyManagers.Clear();
+            m_managersToRemove.Clear();
+            m_firefliesToRemove.Clear();
         }
     }
 }
