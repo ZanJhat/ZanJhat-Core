@@ -20,8 +20,6 @@ namespace ZanJhat.Core
 {
     public class CoreModLoader : ModLoader
     {
-        public SubsystemGameInfo m_subsystemGameInfo;
-        public SubsystemTime m_subsystemTime;
         public SubsystemAudio m_subsystemAudio;
 
         public static event Action<ItemBreakContext> OnItemBreak;
@@ -37,14 +35,11 @@ namespace ZanJhat.Core
             ModsManager.RegisterHook("RecalculateCameraProjection", this);
             ModsManager.RegisterHook("OnLevelUpdate", this);
             ModsManager.RegisterHook("OnVitalStatsUpdateTemperature", this);
-            ModsManager.RegisterHook("AfterWidgetUpdate", this);
             ModsManager.RegisterHook("OnLoadingFinished", this);
         }
 
         public override void OnProjectLoaded(Project project)
         {
-            m_subsystemGameInfo = project.FindSubsystem<SubsystemGameInfo>(true);
-            m_subsystemTime = project.FindSubsystem<SubsystemTime>(true);
             m_subsystemAudio = project.FindSubsystem<SubsystemAudio>(true);
         }
 
@@ -105,9 +100,10 @@ namespace ZanJhat.Core
                     if (ctx.PlaySound)
                     {
                         string sound = ctx.SoundPath ?? "Audio/Break";
+                        SubsystemAudio subsystemAudio = owner?.Project?.FindSubsystem<SubsystemAudio>(false) ?? m_subsystemAudio;
 
-                        if (position.HasValue)
-                            m_subsystemAudio.PlaySound(sound, 1f, 0f, position.Value, 8f, true);
+                        if (position.HasValue && subsystemAudio != null)
+                            subsystemAudio.PlaySound(sound, 1f, 0f, position.Value, 8f, true);
                         else
                             AudioManager.PlaySound(sound, 1f, 0.0f, 0.0f);
                     }
@@ -130,9 +126,11 @@ namespace ZanJhat.Core
             if (componentDash != null)
             {
                 float dashFov = componentDash.DashFov;
-
-                projectionMatrix.M11 /= dashFov;
-                projectionMatrix.M22 /= dashFov;
+                if (dashFov > 0.01f)
+                {
+                    projectionMatrix.M11 /= dashFov;
+                    projectionMatrix.M22 /= dashFov;
+                }
             }
         }
 
@@ -162,12 +160,6 @@ namespace ZanJhat.Core
                     temperature = MathUtils.Min(temperature + heat, 24f);
                 }
             }
-        }
-
-        public override void AfterWidgetUpdate(Widget widget)
-        {
-            if (widget == null)
-                return;
         }
 
         // NOTE: Giữ đúng thứ tự khởi tạo — CoreManager/CoreSettingsManager phải sẵn sàng trước khi

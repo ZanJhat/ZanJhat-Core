@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -19,8 +19,8 @@ namespace ZanJhat.Core
 
         private static bool m_isInitialized = false;
 
-        // Quét .xdb theo đúng thứ tự nạp của ModsManager.ModList để mod nạp sau ghi đè quyền sở hữu template.
-        // Các thẻ EntityTemplate chỉ có Guid (mod ghi đè vanilla) được ánh xạ ngược qua m_guidToNameMap.
+        // Quét .xdb theo đúng thứ tự nạp của ModsManager.ModList; chỉ ghi nhận chủ sở hữu đầu tiên định nghĩa template gốc
+        // để tránh các mod chỉ mở rộng component (như ZC-Creature.xdb) ghi đè chủ sở hữu của Player/Creature vanilla.
         public static void InitializeEntitySources()
         {
             if (m_isInitialized) return;
@@ -42,7 +42,10 @@ namespace ZanJhat.Core
 
                             if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(guid))
                             {
-                                m_guidToNameMap[guid] = name;
+                                if (!m_guidToNameMap.ContainsKey(guid))
+                                {
+                                    m_guidToNameMap[guid] = name;
+                                }
                             }
                             else if (string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(guid))
                             {
@@ -52,7 +55,7 @@ namespace ZanJhat.Core
                                 }
                             }
 
-                            if (!string.IsNullOrEmpty(name))
+                            if (!string.IsNullOrEmpty(name) && !m_entityToModMap.ContainsKey(name))
                             {
                                 m_entityToModMap[name] = packageName;
                             }
@@ -70,15 +73,18 @@ namespace ZanJhat.Core
 
         public static ModEntity GetModEntity(Entity entity)
         {
-            if (entity == null)
+            string templateName = entity?.ValuesDictionary?.DatabaseObject?.Name;
+            if (string.IsNullOrEmpty(templateName))
                 return null;
 
-            string templateName = entity.ValuesDictionary.DatabaseObject.Name;
             return GetModEntity(templateName);
         }
 
         public static ModEntity GetModEntity(string templateName)
         {
+            if (string.IsNullOrEmpty(templateName))
+                return null;
+
             if (!m_isInitialized)
             {
                 InitializeEntitySources();
@@ -97,8 +103,7 @@ namespace ZanJhat.Core
             if (entity == null)
                 return null;
 
-            string templateName = entity.ValuesDictionary.DatabaseObject.Name;
-
+            string templateName = entity.ValuesDictionary?.DatabaseObject?.Name;
             return GetPackageName(templateName);
         }
 
@@ -111,9 +116,21 @@ namespace ZanJhat.Core
             return string.IsNullOrEmpty(packageName) ? DefaultPackageName : packageName;
         }
 
-        public static ModEntity GetModEntity(Block block) => GetModEntity(block.GetType());
+        public static ModEntity GetModEntity(Block block)
+        {
+            if (block == null)
+                return null;
 
-        public static ModEntity GetModEntity(Type blockType) => ModsManager.ModList.FirstOrDefault(m => m.BlockTypes.Contains(blockType));
+            return GetModEntity(block.GetType());
+        }
+
+        public static ModEntity GetModEntity(Type blockType)
+        {
+            if (blockType == null)
+                return null;
+
+            return ModsManager.ModList.FirstOrDefault(m => m.BlockTypes.Contains(blockType));
+        }
 
         public static string GetPackageName(Block block)
         {
@@ -125,6 +142,9 @@ namespace ZanJhat.Core
 
         public static string GetPackageName(Type blockType)
         {
+            if (blockType == null)
+                return DefaultPackageName;
+
             ModEntity modEntity = GetModEntity(blockType);
 
             string packageName = modEntity?.modInfo?.PackageName;
