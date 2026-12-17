@@ -39,6 +39,8 @@ namespace ZanJhat.Core
             VanillaRemaining = 0f;
         }
 
+        public bool IsSupported => HasVanillaComponent;
+
         public bool IsVanillaActive => HasVanillaComponent && VanillaRemaining > 0f;
 
         private float GetRemainingForVanilla(double currentTime)

@@ -190,7 +190,6 @@ namespace ZanJhat.Core
             if (m_clearButton != null && m_clearButton.IsClicked)
             {
                 m_componentConsole?.m_subsystemConsole?.ClearLogs();
-                UpdateLogUI();
             }
 
             if (m_copyButton != null && m_copyButton.IsClicked)

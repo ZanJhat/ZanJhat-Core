@@ -114,6 +114,9 @@ namespace ZanJhat.Core
             if (effect == null)
                 return false;
 
+            if (effect is VanillaSyncEffect vanillaSync && !vanillaSync.IsSupported)
+                return false;
+
             if (EffectAdding != null)
             {
                 foreach (Func<Effect, bool> handler in EffectAdding.GetInvocationList())

@@ -238,17 +238,21 @@ namespace ZanJhat.Core
             {
                 ComponentEffect comp = entity?.FindComponent<ComponentEffect>();
                 if (comp == null) continue;
+                string targetName = entity.FindComponent<ComponentPlayer>()?.PlayerData?.Name
+                    ?? entity.FindComponent<ComponentCreature>()?.DisplayName
+                    ?? entity.ValuesDictionary?.DatabaseObject?.Name
+                    ?? "Entity";
                 if (comp.AddEffect(effectName, duration, level, source.Entity))
                 {
                     applied++;
-                    string targetName = entity.FindComponent<ComponentPlayer>()?.PlayerData?.Name
-                        ?? entity.FindComponent<ComponentCreature>()?.DisplayName
-                        ?? entity.ValuesDictionary?.DatabaseObject?.Name
-                        ?? "Entity";
                     source.Console?.WriteSuccess($"Applied '{effectName}' ({durLabel}) to {targetName}.");
                 }
+                else
+                {
+                    source.Console?.WriteWarning($"Target {targetName} does not support effect '{effectName}'.");
+                }
             }
-            if (applied == 0) throw new CommandException($"No target entity with ComponentEffect matched '{selector}'.");
+            if (applied == 0) throw new CommandException($"Effect '{effectName}' could not be applied to any target matching '{selector}'.");
             return applied;
         }
 

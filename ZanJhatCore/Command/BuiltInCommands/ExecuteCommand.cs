@@ -91,14 +91,14 @@ namespace ZanJhat.Core
                                 .Then(Commands.Argument("block", BlockArgumentType.Block())
                                     .Fork(rootNode, ctx =>
                                     {
-                                        bool matched = CheckBlock(ctx);
-                                        bool pass = invert ? !matched : matched;
+                                        bool? matched = CheckBlock(ctx);
+                                        bool pass = matched.HasValue && (invert ? !matched.Value : matched.Value);
                                         return pass ? new[] { ctx.Source } : Array.Empty<CommandSource>();
                                     })
                                     .Executes(ctx =>
                                     {
-                                        bool matched = CheckBlock(ctx);
-                                        bool pass = invert ? !matched : matched;
+                                        bool? matched = CheckBlock(ctx);
+                                        bool pass = matched.HasValue && (invert ? !matched.Value : matched.Value);
                                         if (pass)
                                         {
                                             ctx.Source.Console?.WriteSuccess("Block test passed.");
@@ -108,17 +108,19 @@ namespace ZanJhat.Core
                                     }))))));
         }
 
-        private static bool CheckBlock(CommandContext<CommandSource> ctx)
+        private static bool? CheckBlock(CommandContext<CommandSource> ctx)
         {
             SubsystemTerrain terrain = ctx.Source.SubsystemConsole?.m_subsystemTerrain
                 ?? ctx.Source.Project?.FindSubsystem<SubsystemTerrain>(false);
-            if (terrain == null) return false;
+            if (terrain == null) return null;
 
             Vector3 o = ctx.Source.Position;
             int x = RelativeCoordArgumentType.GetCoord(ctx, "x").ResolveCell(o.X);
             int y = RelativeCoordArgumentType.GetCoord(ctx, "y").ResolveCell(o.Y);
             int z = RelativeCoordArgumentType.GetCoord(ctx, "z").ResolveCell(o.Z);
-            if (y < 0 || y > 255 || terrain.Terrain.GetChunkAtCell(x, z) == null) return false; // chunk chưa tải
+            if (y < 0 || y >= TerrainChunk.Height) return null;
+            TerrainChunk chunk = terrain.Terrain.GetChunkAtCell(x, z);
+            if (chunk == null || chunk.State < TerrainChunkState.Valid) return null; // chunk chưa tải hoặc chưa hợp lệ
             Block expected = BlockArgumentType.GetBlock(ctx, "block");
             return Terrain.ExtractContents(terrain.Terrain.GetCellValue(x, y, z)) == expected.BlockIndex;
         }

@@ -18,12 +18,12 @@ namespace ZanJhat.Core
 
         public Vector2 RenderSize
         {
-            set => m_renderSize.SetValue(value);
+            set => m_renderSize?.SetValue(value);
         }
 
         public float Time
         {
-            set => m_time.SetValue(value);
+            set => m_time?.SetValue(value);
         }
 
         public TechHUDBackgroundShader()
@@ -40,7 +40,7 @@ namespace ZanJhat.Core
         public override void PrepareForDrawingOverride()
         {
             Transforms.UpdateMatrices(1, worldView: false, viewProjection: false, worldViewProjection: true);
-            m_worldViewProjectionMatrixParameter.SetValue(Transforms.WorldViewProjection, 1);
+            m_worldViewProjectionMatrixParameter?.SetValue(Transforms.WorldViewProjection, 1);
         }
     }
 

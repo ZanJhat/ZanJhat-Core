@@ -212,8 +212,10 @@ namespace ZanJhat.Core
                     OutlineDrawItem item = s_drawQueue[i];
                     ComponentModel model = item.Model;
 
-                    silhouetteShader.SetParameters(Matrix.Identity, item.Color, model.TextureOverride);
                     Matrix[] boneTransforms = model.AbsoluteBoneTransformsForCamera;
+                    if (boneTransforms == null) continue;
+
+                    silhouetteShader.SetParameters(Matrix.Identity, item.Color, model.TextureOverride);
 
                     foreach (ModelMesh mesh in model.Model.Meshes)
                     {
