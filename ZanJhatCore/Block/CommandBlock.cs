@@ -223,7 +223,7 @@ namespace ZanJhat.Core
                 Color.MultiplyColorOnlyNotSaturated(baseColor, LightingManager.CalculateLighting(-matrix.Right)),
                 startCorner: 1, reverseShift: false);
             QueueRotatedFace(batch, value, 3, direction, slotCount, v4, v6, v10, v8,
-                Color.MultiplyColorOnly(baseColor, LightingManager.CalculateLighting(matrix.Right)),
+                Color.MultiplyColorOnlyNotSaturated(baseColor, LightingManager.CalculateLighting(matrix.Right)),
                 startCorner: 0, reverseShift: true);
         }
 

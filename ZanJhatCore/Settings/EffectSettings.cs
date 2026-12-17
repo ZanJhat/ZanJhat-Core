@@ -44,23 +44,23 @@ namespace ZanJhat.Core
 
         public void SettingChanged(string path, object newValue)
         {
-            if (path == $"{PackageName}/{GroupName}/ShowHUD")
-                ShowHUD = (bool)newValue;
+            if (path == $"{PackageName}/{GroupName}/ShowHUD" && newValue is bool showHud)
+                ShowHUD = showHud;
 
-            else if (path == $"{PackageName}/{GroupName}/Anchor")
-                Anchor = (Anchor)newValue;
+            else if (path == $"{PackageName}/{GroupName}/Anchor" && newValue is Anchor anchor)
+                Anchor = anchor;
 
-            else if (path == $"{PackageName}/{GroupName}/MarginX")
-                MarginX = (float)newValue;
+            else if (path == $"{PackageName}/{GroupName}/MarginX" && newValue is float marginX)
+                MarginX = marginX;
 
-            else if (path == $"{PackageName}/{GroupName}/MarginY")
-                MarginY = (float)newValue;
+            else if (path == $"{PackageName}/{GroupName}/MarginY" && newValue is float marginY)
+                MarginY = marginY;
 
-            else if (path == $"{PackageName}/{GroupName}/LayoutDirection")
-                LayoutDirection = (LayoutDirection)newValue;
+            else if (path == $"{PackageName}/{GroupName}/LayoutDirection" && newValue is LayoutDirection direction)
+                LayoutDirection = direction;
 
-            else if (path == $"{PackageName}/{GroupName}/Scale")
-                Scale = (float)newValue;
+            else if (path == $"{PackageName}/{GroupName}/Scale" && newValue is float scale)
+                Scale = scale;
         }
     }
 }

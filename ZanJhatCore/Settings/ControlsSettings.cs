@@ -29,8 +29,8 @@ namespace ZanJhat.Core
 
         public void SettingChanged(string path, object newValue)
         {
-            if (path == $"{PackageName}/{GroupName}/DoubleTapDash")
-                DoubleTapDash = (bool)newValue;
+            if (path == $"{PackageName}/{GroupName}/DoubleTapDash" && newValue is bool dash)
+                DoubleTapDash = dash;
         }
     }
 }

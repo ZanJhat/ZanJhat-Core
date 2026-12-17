@@ -75,15 +75,23 @@ namespace ZanJhat.Core
 
             if (m_consoleButton == null)
             {
-                StackPanelWidget moreContents = gameWidget.Children.Find<StackPanelWidget>("MoreContents");
-                m_consoleButton = new BitmapButtonWidget
+                StackPanelWidget moreContents = gameWidget.Children.Find<StackPanelWidget>("MoreContents", false);
+                if (moreContents != null)
                 {
-                    Size = new Vector2(68f, 64f),
-                    NormalSubtexture = ContentManager.Get<Subtexture>("Textures/Gui/ConsoleButton"),
-                    ClickedSubtexture = ContentManager.Get<Subtexture>("Textures/Gui/ConsoleButton_Pressed"),
-                    Margin = new Vector2(4f, 0f)
-                };
-                moreContents.Children.Add(m_consoleButton);
+                    m_consoleButton = new BitmapButtonWidget
+                    {
+                        Name = "ConsoleButton",
+                        Size = new Vector2(68f, 64f),
+                        NormalSubtexture = ContentManager.Get<Subtexture>("Textures/Gui/ConsoleButton"),
+                        ClickedSubtexture = ContentManager.Get<Subtexture>("Textures/Gui/ConsoleButton_Pressed"),
+                        Margin = new Vector2(4f, 0f)
+                    };
+                    moreContents.Children.Add(m_consoleButton);
+                }
+                else
+                {
+                    Log.Warning("ComponentConsole: MoreContents panel not found in GameWidget.");
+                }
             }
         }
 

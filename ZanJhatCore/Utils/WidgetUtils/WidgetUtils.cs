@@ -116,20 +116,20 @@ namespace ZanJhat.Core
 
             if (clampToScreen)
             {
-                posX = MathUtils.Clamp(posX, 0f, screenSize.X - size.X);
-                posY = MathUtils.Clamp(posY, 0f, screenSize.Y - size.Y);
+                posX = MathUtils.Clamp(posX, 0f, MathUtils.Max(0f, screenSize.X - size.X));
+                posY = MathUtils.Clamp(posY, 0f, MathUtils.Max(0f, screenSize.Y - size.Y));
             }
 
             widget.LayoutTransform = Matrix.CreateTranslation(posX, posY, depth);
         }
 
-        public static CanvasWidget AddInventorySlot(ContainerWidget parent, int value, int count, Vector2 cavasSize, Vector2 iconSize, float fontScale, Vector2 margin, WidgetAlignment verticalAlignment, WidgetAlignment horizontalAlignment)
+        public static CanvasWidget AddInventorySlot(ContainerWidget parent, int value, int count, Vector2 canvasSize, Vector2 iconSize, float fontScale, Vector2 margin, WidgetAlignment verticalAlignment, WidgetAlignment horizontalAlignment)
         {
             if (parent != null)
             {
                 CanvasWidget canvas = new CanvasWidget
                 {
-                    Size = cavasSize,
+                    Size = canvasSize,
                     VerticalAlignment = verticalAlignment,
                     HorizontalAlignment = horizontalAlignment,
                     Margin = margin
@@ -138,6 +138,7 @@ namespace ZanJhat.Core
                 BlockIconWidget blockIcon = new BlockIconWidget
                 {
                     Value = value,
+                    Size = iconSize,
                     HorizontalAlignment = WidgetAlignment.Center,
                     VerticalAlignment = WidgetAlignment.Center,
                     Margin = new Vector2(2f, 2f)

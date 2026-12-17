@@ -280,14 +280,36 @@ namespace ZanJhat.Core
                         string maxPart = value.Substring(dots + 2);
                         if (string.IsNullOrEmpty(minPart) && string.IsNullOrEmpty(maxPart))
                             throw CommandSyntaxException.Create(reader, "Invalid empty distance range '..'.");
-                        if (!string.IsNullOrEmpty(minPart)) selector.MinDistance = ParseFloatValue(reader, minPart, "distance min");
-                        if (!string.IsNullOrEmpty(maxPart)) selector.MaxDistance = ParseFloatValue(reader, maxPart, "distance max");
+                        if (!string.IsNullOrEmpty(minPart))
+                        {
+                            float minVal = ParseFloatValue(reader, minPart, "distance min");
+                            if (minVal < 0f)
+                                throw CommandSyntaxException.Create(reader, $"Distance cannot be negative: '{minPart}'.");
+                            selector.MinDistance = minVal;
+                        }
+                        if (!string.IsNullOrEmpty(maxPart))
+                        {
+                            float maxVal = ParseFloatValue(reader, maxPart, "distance max");
+                            if (maxVal < 0f)
+                                throw CommandSyntaxException.Create(reader, $"Distance cannot be negative: '{maxPart}'.");
+                            selector.MaxDistance = maxVal;
+                        }
                         if (selector.MinDistance.HasValue && selector.MaxDistance.HasValue && selector.MinDistance.Value > selector.MaxDistance.Value)
                             throw CommandSyntaxException.Create(reader, $"Distance min ({selector.MinDistance}) cannot exceed max ({selector.MaxDistance}).");
                     }
                     break;
-                case "r": selector.MaxDistance = ParseFloatValue(reader, value, "r"); break;
-                case "rm": selector.MinDistance = ParseFloatValue(reader, value, "rm"); break;
+                case "r":
+                    float rVal = ParseFloatValue(reader, value, "r");
+                    if (rVal < 0f)
+                        throw CommandSyntaxException.Create(reader, $"Radius 'r' cannot be negative: '{value}'.");
+                    selector.MaxDistance = rVal;
+                    break;
+                case "rm":
+                    float rmVal = ParseFloatValue(reader, value, "rm");
+                    if (rmVal < 0f)
+                        throw CommandSyntaxException.Create(reader, $"Radius 'rm' cannot be negative: '{value}'.");
+                    selector.MinDistance = rmVal;
+                    break;
                 case "limit":
                     if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int lim) || lim < 1)
                         throw CommandSyntaxException.Create(reader, $"Invalid selector limit '{value}'.");
@@ -686,11 +708,17 @@ namespace ZanJhat.Core
 
             string[] parts = token.Split(',');
             if ((parts.Length == 3 || parts.Length == 4) &&
-                byte.TryParse(parts[0], out byte cr) &&
-                byte.TryParse(parts[1], out byte cg) &&
-                byte.TryParse(parts[2], out byte cb))
+                byte.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out byte cr) &&
+                byte.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out byte cg) &&
+                byte.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out byte cb))
             {
-                byte ca = parts.Length == 4 && byte.TryParse(parts[3], out byte parsedA) ? parsedA : (byte)255;
+                byte ca = 255;
+                if (parts.Length == 4 &&
+                    !byte.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out ca))
+                {
+                    reader.Cursor = start;
+                    throw CommandSyntaxException.Create(reader, $"Invalid color '{token}'.");
+                }
                 return new Color(cr, cg, cb, ca);
             }
 

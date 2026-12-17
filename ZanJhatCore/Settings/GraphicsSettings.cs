@@ -34,11 +34,11 @@ namespace ZanJhat.Core
 
         public void SettingChanged(string path, object newValue)
         {
-            if (path == $"{PackageName}/{GroupName}/Firefly")
-                Firefly = (bool)newValue;
+            if (path == $"{PackageName}/{GroupName}/Firefly" && newValue is bool firefly)
+                Firefly = firefly;
 
-            else if (path == $"{PackageName}/{GroupName}/ProjectileTrail")
-                ProjectileTrail = (bool)newValue;
+            else if (path == $"{PackageName}/{GroupName}/ProjectileTrail" && newValue is bool trail)
+                ProjectileTrail = trail;
         }
     }
 }

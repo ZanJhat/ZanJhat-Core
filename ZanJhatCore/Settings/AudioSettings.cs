@@ -29,8 +29,8 @@ namespace ZanJhat.Core
 
         public void SettingChanged(string path, object newValue)
         {
-            if (path == $"{PackageName}/{GroupName}/BreakSound")
-                BreakSound = (bool)newValue;
+            if (path == $"{PackageName}/{GroupName}/BreakSound" && newValue is bool breakSound)
+                BreakSound = breakSound;
         }
     }
 }

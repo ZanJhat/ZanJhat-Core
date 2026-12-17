@@ -192,7 +192,7 @@ namespace ZanJhat.Core
 
     public class SurvivalcraftConsole : IConsole
     {
-        private readonly CancellationTokenSource m_cts = new CancellationTokenSource();
+        private CancellationTokenSource m_cts;
 
         public ConsoleWriter Output { get; }
         public ConsoleWriter Error { get; }
@@ -223,14 +223,14 @@ namespace ZanJhat.Core
 
         public void ResetColor() { ForegroundColor = ConsoleColor.Gray; BackgroundColor = ConsoleColor.Black; }
         public void Clear() => SubsystemConsole?.ClearLogs();
-        public CancellationToken RegisterCancellationHandler() => m_cts.Token;
+        public CancellationToken RegisterCancellationHandler() => (m_cts ??= new CancellationTokenSource()).Token;
         public void FlushAll() { Output.Flush(); Error.Flush(); }
     }
 
     // Console thu gom output vào buffer và lọc thẻ RichText, dùng riêng cho SubsystemCommandBlockBehavior.
     public class CommandBlockConsole : IConsole
     {
-        private readonly CancellationTokenSource m_cts = new CancellationTokenSource();
+        private CancellationTokenSource m_cts;
         private readonly StringBuilder m_outputBuffer = new StringBuilder();
         private readonly StringBuilder m_errorBuffer = new StringBuilder();
         private readonly bool m_mirrorToSubsystem;
@@ -276,7 +276,7 @@ namespace ZanJhat.Core
 
         public void ResetColor() { ForegroundColor = ConsoleColor.Gray; BackgroundColor = ConsoleColor.Black; }
         public void Clear() { m_outputBuffer.Clear(); m_errorBuffer.Clear(); }
-        public CancellationToken RegisterCancellationHandler() => m_cts.Token;
+        public CancellationToken RegisterCancellationHandler() => (m_cts ??= new CancellationTokenSource()).Token;
         public void FlushAll() { Output.Flush(); Error.Flush(); }
 
         public CommandExecutionResult ToResult(int exitCode)

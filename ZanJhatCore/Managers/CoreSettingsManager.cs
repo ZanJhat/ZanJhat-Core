@@ -26,8 +26,14 @@ namespace ZanJhat.Core
         public static AudioSettings AudioSettings = new AudioSettings();
         public static EffectSettings EffectSettings = new EffectSettings();
 
+        private static bool m_initialized;
+
         public static void Initialize()
         {
+            if (m_initialized)
+                return;
+
+            m_initialized = true;
             LoadSettings();
             ModSettingsManager.SettingChanged += OnSettingChanged;
         }
