@@ -39,8 +39,7 @@ namespace ZanJhat.Core
 
         public virtual void Update(float dt)
         {
-            ComponentGui componentGui = m_componentPlayer.ComponentGui;
-            if (m_consoleButton.IsClicked)
+            if (m_consoleButton != null && m_consoleButton.IsClicked)
             {
                 DialogsManager.ShowDialog(m_componentPlayer.GuiWidget, new ConsoleDialog(this));
                 ConsoleOpened?.Invoke(this);

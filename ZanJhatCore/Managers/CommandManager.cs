@@ -10,11 +10,17 @@ namespace ZanJhat.Core
     // Quản lý CommandDispatcher trung tâm; tự động quét ICommandRegistrar trong ZanJhatCore và mọi DLL mod trong ModsManager.Dlls.
     public static class CommandManager
     {
+        private static bool m_initialized;
+
         public static CommandDispatcher<CommandSource> Dispatcher { get; private set; }
 
         public static void Initialize()
         {
+            if (m_initialized && Dispatcher != null)
+                return;
+
             Dispatcher = new CommandDispatcher<CommandSource>();
+            m_initialized = true;
 
             RegisterAssembly(typeof(CommandManager).Assembly);
 
