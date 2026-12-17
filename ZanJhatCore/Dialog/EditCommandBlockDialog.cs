@@ -69,9 +69,7 @@ namespace ZanJhat.Core
         private LabelWidget m_summaryConditionLabel;
         private LabelWidget m_summaryElectricLabel;
 
-        private string m_lastAutocompleteQuery;
-        private readonly List<(string DisplayText, string ReplacementLine, int NewCaret)> m_currentSuggestions = new();
-        private readonly List<(BevelledButtonWidget Button, string ReplacementLine, int NewCaret)> m_suggestionButtons = new();
+        private readonly CommandAutocompleteController m_autocomplete;
 
         public EditCommandBlockDialog(SubsystemCommandBlockBehavior subsystem, Point3 point)
         {
@@ -150,18 +148,30 @@ namespace ZanJhat.Core
                 m_commandTextBox.Title = "Command Input";
                 m_commandTextBox.SwitchTextBoxWhenTabbed = false;
                 m_commandTextBox.Text = m_draftData.Command ?? string.Empty;
-                m_commandTextBox.TextChanged += _ => RefreshAutocompleteSuggestions();
-                m_commandTextBox.FocusLost += tb =>
-                {
-                    // WORKAROUND (Android): Keyboard.ShowKeyboard cập nhật Text rồi bỏ Focus nhưng giữ Caret cũ (thường = 0)
-                    tb.Caret = tb.Text?.Length ?? 0;
-                    RefreshAutocompleteSuggestions();
-                };
                 m_commandTextBox.Enter += _ => SaveAndDismiss();
             }
 
+            m_autocomplete = new CommandAutocompleteController(
+                m_commandTextBox,
+                m_suggestionBar,
+                m_suggestionStackPanel,
+                () =>
+                {
+                    Vector3 blockCenter = new Vector3(m_point.X + 0.5f, m_point.Y + 0.5f, m_point.Z + 0.5f);
+                    return CommandSource.FromCommandBlock(
+                        m_subsystem.m_subsystemConsole,
+                        blockCenter,
+                        string.IsNullOrWhiteSpace(m_hoverNoteTextBox?.Text) ? "@" : m_hoverNoteTextBox.Text.Trim());
+                },
+                requireLeadingSlash: false,
+                fontScale: 0.7f,
+                chipHeight: 32f,
+                minChipWidth: 74f,
+                charWidth: 10.5f,
+                chipPadding: 20f);
+
             RefreshAllUI();
-            RefreshAutocompleteSuggestions();
+            m_autocomplete.Attach();
         }
 
         private void OnDelayTextChanged(TextBoxWidget textBox)
@@ -249,33 +259,7 @@ namespace ZanJhat.Core
                 m_expandButton.Text = m_isExpanded ? "-" : "+";
             }
 
-            if (m_commandTextBox != null && m_commandTextBox.HasFocus && Keyboard.IsKeyDownOnce(Key.Tab))
-            {
-                if (m_commandTextBox.Text.Contains('\t'))
-                {
-                    m_commandTextBox.Text = m_commandTextBox.Text.Replace("\t", string.Empty);
-                }
-
-                if (m_currentSuggestions.Count > 0)
-                {
-                    ApplySuggestion(m_currentSuggestions[0].ReplacementLine, m_currentSuggestions[0].NewCaret);
-                }
-            }
-
-            if (m_commandTextBox != null)
-            {
-                RefreshAutocompleteSuggestions();
-            }
-
-            for (int i = 0; i < m_suggestionButtons.Count; i++)
-            {
-                (BevelledButtonWidget Button, string ReplacementLine, int NewCaret) item = m_suggestionButtons[i];
-                if (item.Button.IsClicked)
-                {
-                    ApplySuggestion(item.ReplacementLine, item.NewCaret);
-                    break;
-                }
-            }
+            m_autocomplete?.Update();
 
             if (m_closeButton != null && m_closeButton.IsClicked)
             {
@@ -461,107 +445,8 @@ namespace ZanJhat.Core
                 textBox.Text = updated;
                 textBox.Caret = caret + payload.Length;
                 textBox.HasFocus = true;
-                RefreshAutocompleteSuggestions();
+                m_autocomplete?.Refresh();
             }
-        }
-
-        private void ApplySuggestion(string replacementLine, int newCaret)
-        {
-            if (m_commandTextBox == null || string.IsNullOrEmpty(replacementLine))
-                return;
-
-            m_commandTextBox.Text = replacementLine;
-            m_commandTextBox.Caret = Math.Clamp(newCaret, 0, m_commandTextBox.Text.Length);
-            m_commandTextBox.HasFocus = true;
-            RefreshAutocompleteSuggestions();
-        }
-
-        private void RefreshAutocompleteSuggestions()
-        {
-            if (m_suggestionStackPanel == null || m_commandTextBox == null)
-                return;
-
-            string currentText = m_commandTextBox.Text ?? string.Empty;
-            int caret = m_commandTextBox.HasFocus
-                ? Math.Clamp(m_commandTextBox.Caret, 0, currentText.Length)
-                : currentText.Length;
-            string cacheKey = $"{caret}:{currentText}";
-            if (cacheKey == m_lastAutocompleteQuery)
-                return;
-
-            m_lastAutocompleteQuery = cacheKey;
-            m_suggestionStackPanel.Children.Clear();
-            m_suggestionButtons.Clear();
-            m_currentSuggestions.Clear();
-            if (m_suggestionBar != null) m_suggestionBar.IsVisible = false;
-
-            if (string.IsNullOrWhiteSpace(currentText))
-                return;
-
-            if (CommandManager.Dispatcher == null)
-                CommandManager.Initialize();
-
-            string trimmedStart = currentText.TrimStart();
-            int leadingSpaces = currentText.Length - trimmedStart.Length;
-            bool hasSlash = trimmedStart.StartsWith("/", StringComparison.Ordinal);
-            int prefixLen = leadingSpaces + (hasSlash ? 1 : 0);
-            if (caret < prefixLen)
-                return;
-
-            string prefix = currentText.Substring(0, prefixLen);
-            string body = currentText.Substring(prefixLen);
-            int bodyCursor = Math.Clamp(caret - prefixLen, 0, body.Length);
-
-            Vector3 blockCenter = new(m_point.X + 0.5f, m_point.Y + 0.5f, m_point.Z + 0.5f);
-            CommandSource previewSource = CommandSource.FromCommandBlock(
-                m_subsystem.m_subsystemConsole,
-                blockCenter,
-                string.IsNullOrWhiteSpace(m_hoverNoteTextBox?.Text) ? "@" : m_hoverNoteTextBox.Text.Trim());
-
-            Suggestions brigSuggestions;
-            try
-            {
-                ParseResults<CommandSource> parse = CommandManager.Dispatcher.Parse(body, previewSource);
-                brigSuggestions = CommandManager.Dispatcher
-                    .GetCompletionSuggestions(parse, bodyCursor)
-                    .GetAwaiter()
-                    .GetResult();
-            }
-            catch (Exception)
-            {
-                return;
-            }
-
-            int limit = Math.Min(6, brigSuggestions.List.Count);
-            for (int i = 0; i < limit; i++)
-            {
-                Suggestion suggestion = brigSuggestions.List[i];
-                string display = suggestion.Text;
-                string appliedBody = suggestion.Apply(body);
-                bool addSpace = suggestion.Range.End >= body.Length
-                    && !display.StartsWith("@", StringComparison.Ordinal)
-                    && !display.StartsWith("~", StringComparison.Ordinal)
-                    && !display.EndsWith("=", StringComparison.Ordinal);
-
-                string applied = prefix + appliedBody + (addSpace ? " " : string.Empty);
-                int newCaret = prefix.Length + suggestion.Range.Start + display.Length + (addSpace ? 1 : 0);
-                m_currentSuggestions.Add((display, applied, newCaret));
-
-                BevelledButtonWidget chipButton = new BevelledButtonWidget
-                {
-                    Text = display,
-                    FontScale = 0.7f,
-                    Size = new Vector2(MathUtils.Max(74f, display.Length * 10.5f + 20f), 32f),
-                    Margin = new Vector2(3f, 0f),
-                    HorizontalAlignment = WidgetAlignment.Near,
-                    VerticalAlignment = WidgetAlignment.Center
-                };
-                m_suggestionStackPanel.Children.Add(chipButton);
-                m_suggestionButtons.Add((chipButton, applied, newCaret));
-            }
-
-            if (m_suggestionBar != null)
-                m_suggestionBar.IsVisible = m_currentSuggestions.Count > 0;
         }
 
         private void SaveAndDismiss()
