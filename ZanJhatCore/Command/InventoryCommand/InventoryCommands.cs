@@ -9,7 +9,7 @@ namespace ZanJhat.Core
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
             dispatcher.Register(
-                Commands.Literal("give", "Cấp vật phẩm/block vào túi đồ người chơi (chuẩn Minecraft).")
+                Commands.Literal("give", "Cấp vật phẩm/block vào túi đồ người chơi.")
                     .Requires(s => s.HasPermission(2))
                     .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())
                         .Then(Commands.Argument("block", BlockArgumentType.Block())
@@ -20,7 +20,7 @@ namespace ZanJhat.Core
                                     .Executes(ctx => DoGive(ctx.Source, EntitySelectorArgumentType.GetSelector(ctx, "targets"), BlockArgumentType.GetBlock(ctx, "block"), IntegerArgumentType.GetInteger(ctx, "count"), IntegerArgumentType.GetInteger(ctx, "data"))))))));
 
             dispatcher.Register(
-                Commands.Literal("clear", "Xóa vật phẩm trong túi đồ người chơi (chuẩn Minecraft).")
+                Commands.Literal("clear", "Xóa vật phẩm trong túi đồ người chơi.")
                     .Requires(s => s.HasPermission(2))
                     .Executes(ctx => DoClear(ctx.Source, EntitySelector.Self, null, -1))
                     .Then(Commands.Argument("targets", EntitySelectorArgumentType.Entities())

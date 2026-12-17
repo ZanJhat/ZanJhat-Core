@@ -22,7 +22,7 @@ namespace ZanJhat.Core
         private static void RegisterTeleport(CommandDispatcher<CommandSource> dispatcher)
         {
             LiteralCommandNode<CommandSource> teleportNode = dispatcher.Register(
-                Commands.Literal("teleport", "Dịch chuyển người chơi hoặc thực thể tới tọa độ hoặc mục tiêu khác (chuẩn Minecraft).")
+                Commands.Literal("teleport", "Dịch chuyển người chơi hoặc thực thể tới tọa độ hoặc mục tiêu khác.")
                     .Requires(s => s.HasPermission(2))
                     // /tp <x> <y> <z> [yaw] [pitch]
                     .Then(Commands.Argument("x", RelativeCoordArgumentType.Coord())

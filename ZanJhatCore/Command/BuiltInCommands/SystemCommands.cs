@@ -8,7 +8,7 @@ namespace ZanJhat.Core
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
             dispatcher.Register(
-                Commands.Literal("say", "Gửi thông báo văn bản hoặc RichText ra Console (chuẩn Minecraft).")
+                Commands.Literal("say", "Gửi thông báo văn bản hoặc RichText ra Console.")
                     .Requires(s => s.HasPermission(2))
                     .Then(Commands.Argument("message", StringArgumentType.GreedyString())
                         .Executes(ctx =>

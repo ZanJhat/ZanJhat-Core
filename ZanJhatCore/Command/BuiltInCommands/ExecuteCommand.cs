@@ -12,7 +12,7 @@ namespace ZanJhat.Core
         public void Register(CommandDispatcher<CommandSource> dispatcher)
         {
             LiteralCommandNode<CommandSource> rootNode = dispatcher.Register(
-                Commands.Literal("execute", "Thực thi lệnh với ngữ cảnh, tọa độ hoặc điều kiện biến đổi (chuẩn Minecraft).")
+                Commands.Literal("execute", "Thực thi lệnh với ngữ cảnh, tọa độ hoặc điều kiện biến đổi.")
                     .Requires(s => s.HasPermission(2)));
 
             dispatcher.Register(

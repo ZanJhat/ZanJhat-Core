@@ -123,7 +123,7 @@ namespace ZanJhat.Core
                 SubsystemTerrain.ChangeCell(point.X, point.Y, point.Z, newCellValue);
             }
 
-            // Xử lý kích hoạt ngay khi đổi chế độ hoặc chuyển sang Always Active (giống Minecraft)
+            // Xử lý kích hoạt ngay khi đổi chế độ hoặc chuyển sang Always Active
             if (newType == CommandBlock.Type.Impulse)
             {
                 existing.WasActive = false;
@@ -289,11 +289,11 @@ namespace ZanJhat.Core
                 m_tickAccumulator -= TickDuration;
                 m_currentTick++;
                 ticksProcessed++;
-                StepMinecraftTick();
+                StepCommandTick();
             }
         }
 
-        private void StepMinecraftTick()
+        private void StepCommandTick()
         {
             m_tickSnapshot.Clear();
             foreach (Point3 p in m_blocksByPoint.Keys)
@@ -545,16 +545,6 @@ namespace ZanJhat.Core
             data.LastExecutionTick = m_currentTick;
 
             string rawCommand = data.Command?.Trim() ?? string.Empty;
-            if (string.Equals(rawCommand, "Searge", StringComparison.OrdinalIgnoreCase))
-            {
-                data.SuccessCount = 1;
-                if (data.TrackOutput)
-                {
-                    data.LastOutput = FormatOutputLine("#itzlipofutzli");
-                }
-                return true;
-            }
-
             data.SuccessCount = 0;
 
             if (!CommandBlocksEnabled)
